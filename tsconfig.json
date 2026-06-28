@@ -10,7 +10,8 @@
     "noImplicitReturns": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "types": ["vitest/globals"]
+    "noEmit": true,
+    "types": ["vitest/globals", "node"]
   },
   "include": ["src", "test", "vite.config.ts"]
 }
