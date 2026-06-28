@@ -33,6 +33,10 @@ describe('parseOverpassResponse', () => {
     const signs = parseOverpassResponse(responseWithPlace);
     expect(signs).toHaveLength(3); // the 3 sign nodes, not the place node
     expect(signs.every((s) => s.id.startsWith('osm/'))).toBe(true);
+    expect(signs[0]).toMatchObject({ id: 'osm/111', type: 'city', name: 'Rennes', source: 'osm' });
+    expect(signs[0].id).toMatch(/^osm\//);
+    expect(typeof signs[0].lat).toBe('number');
+    expect(typeof signs[0].lon).toBe('number');
   });
 
   it('tolerates a sign with no name', () => {
@@ -75,6 +79,10 @@ describe('fetchOsm', () => {
     const fakeFetch = vi.fn().mockResolvedValue({ ok: true, json: async () => responseWithPlace } as Response);
     const { signs, places } = await fetchOsm(bbox, fakeFetch as unknown as typeof fetch);
     expect(fakeFetch).toHaveBeenCalledOnce();
+    expect(fakeFetch).toHaveBeenCalledWith(
+      expect.stringContaining('overpass'),
+      expect.objectContaining({ method: 'POST' }),
+    );
     expect(signs).toHaveLength(3);
     expect(places).toHaveLength(1);
   });
