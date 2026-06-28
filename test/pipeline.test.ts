@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { computeResults, orderByTime } from '../src/pipeline';
 import { DEFAULT_SCORING, DEFAULT_RADIUS_M } from '../src/types';
 import type { Track, Sign, Place } from '../src/types';
+import { sideOfRoad } from '../src/direction';
 
 // Riders going NORTH (entering a town whose centre is to the north).
 const alice: Track = {
@@ -57,6 +58,36 @@ describe('computeResults — entry only', () => {
     const results = computeResults([alice], [poleA, poleB], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
     const scored = results.filter((r) => r.winnerId !== null);
     expect(scored).toHaveLength(1); // not two
+  });
+});
+
+describe('computeResults — same-edge pair (opposite sides of road)', () => {
+  // Rider heading north along lon -1.6. Two signs at the same town edge:
+  // entry sign slightly EAST (right), exit sign slightly WEST (left), both same town, ~15m apart.
+  const rider: Track = {
+    riderId: 'alice', riderName: 'Alice',
+    points: [
+      { lat: 48.1000, lon: -1.6, time: new Date('2026-06-28T08:00:00Z') },
+      { lat: 48.1030, lon: -1.6, time: new Date('2026-06-28T08:00:30Z') },
+    ],
+  };
+  const entryRight: Sign = { id: 'entry', lat: 48.1015, lon: -1.59990, type: 'city', name: 'Northville', source: 'osm' };
+  const exitLeft: Sign = { id: 'exit', lat: 48.1015, lon: -1.60010, type: 'city', name: 'Northville', source: 'osm' };
+  const places: Place[] = [{ name: 'Northville', lat: 48.20, lon: -1.6 }];
+
+  it('keeps only the right-side (entry) sign as the scored sprint', () => {
+    const results = computeResults([rider], [entryRight, exitLeft], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const scored = results.filter((r) => r.winnerId !== null);
+    expect(scored).toHaveLength(1);
+    expect(scored[0].sign.id).toBe('entry');
+    // sanity: the exit sign really is on the left for this heading
+    expect(sideOfRoad(0, { lat: 48.1015, lon: -1.6 }, exitLeft)).toBe('left');
+  });
+
+  it('does NOT drop a lone sign even if it reads as left-of-path', () => {
+    const results = computeResults([rider], [exitLeft], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const scored = results.filter((r) => r.winnerId !== null);
+    expect(scored).toHaveLength(1); // lone sign survives regardless of side
   });
 });
 

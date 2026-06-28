@@ -1,11 +1,14 @@
-import type { LatLon, Place, ScoringOptions, Sign, SignResult, Track } from './types';
+import type { Crossing, LatLon, Place, ScoringOptions, Sign, SignResult, Track } from './types';
 import { detectCrossing } from './crossing';
 import { resolveSign } from './resolver';
 import { haversine } from './geo';
 import { groupSignsByTown, townKey, resolveTownCentre } from './towns';
-import { classifyDirection } from './direction';
+import { classifyDirection, sideOfRoad } from './direction';
 
 const SAME_POLE_M = 5;
+const SAME_EDGE_MS = 15_000;
+
+type Entry = { sign: Sign; crossing: Crossing };
 
 // Drop signs of the same town that sit within SAME_POLE_M of an already-kept sign
 // (back-to-back pole). Keeps the first encountered; never merges positions.
@@ -35,25 +38,80 @@ export function computeResults(
     centreByTown.set(key, resolveTownCentre(townSigns, places));
   }
 
-  return collapsed.map((sign) => {
-    const centre = centreByTown.get(townKey(sign)) ?? null;
-    let ambiguousSeen = false;
-    const entries = [];
+  // 1. Gather entering crossings (sign + crossing), and remember which town centres were missing/ambiguous.
+  const lowConfTowns = new Set<string>();
+  const entries: Entry[] = [];
+  for (const sign of collapsed) {
+    const key = townKey(sign);
+    const centre = centreByTown.get(key) ?? null;
     for (const track of tracks) {
       const crossing = detectCrossing(sign, track, radiusM);
       if (!crossing) continue;
       if (centre === null) {
-        entries.push(crossing); // can't determine direction → assume entry (low-confidence)
+        entries.push({ sign, crossing });
+        lowConfTowns.add(key);
         continue;
       }
       const dir = classifyDirection(crossing.heading, sign, centre);
       if (dir === 'leaving') continue;
-      if (dir === 'ambiguous') ambiguousSeen = true;
-      entries.push(crossing);
+      if (dir === 'ambiguous') lowConfTowns.add(key);
+      entries.push({ sign, crossing });
     }
-    const result = resolveSign(sign, entries, opts);
-    return { ...result, lowConfidence: centre === null || ambiguousSeen };
+  }
+
+  // 2. Per rider, per town: collapse same-edge clusters (within SAME_EDGE_MS) to a single
+  //    survivor — the right-side (entry) sign. A lone crossing is always kept.
+  const survivors = dedupeSameEdge(entries);
+
+  // 3. Bucket survivors by sign and resolve.
+  const bySign = new Map<string, Crossing[]>();
+  for (const e of survivors) {
+    const list = bySign.get(e.sign.id);
+    if (list) list.push(e.crossing);
+    else bySign.set(e.sign.id, [e.crossing]);
+  }
+  return collapsed.map((sign) => {
+    const result = resolveSign(sign, bySign.get(sign.id) ?? [], opts);
+    return { ...result, lowConfidence: lowConfTowns.has(townKey(sign)) };
   });
+}
+
+function dedupeSameEdge(entries: Entry[]): Entry[] {
+  // group by rider + town
+  const groups = new Map<string, Entry[]>();
+  for (const e of entries) {
+    const key = `${e.crossing.riderId}|${townKey(e.sign)}`;
+    const list = groups.get(key);
+    if (list) list.push(e);
+    else groups.set(key, [e]);
+  }
+
+  const survivors: Entry[] = [];
+  for (const group of groups.values()) {
+    const sorted = [...group].sort((a, b) => a.crossing.time.getTime() - b.crossing.time.getTime());
+    let i = 0;
+    while (i < sorted.length) {
+      // build a time cluster
+      const cluster = [sorted[i]];
+      let j = i + 1;
+      while (j < sorted.length && sorted[j].crossing.time.getTime() - cluster[0].crossing.time.getTime() <= SAME_EDGE_MS) {
+        cluster.push(sorted[j]);
+        j++;
+      }
+      survivors.push(pickEntry(cluster));
+      i = j;
+    }
+  }
+  return survivors;
+}
+
+// From a same-edge cluster, keep the right-side sign (the entry); if none reads as right,
+// keep the closest to the path. A single-element cluster is returned unchanged.
+function pickEntry(cluster: Entry[]): Entry {
+  if (cluster.length === 1) return cluster[0];
+  const right = cluster.filter((e) => sideOfRoad(e.crossing.heading, e.crossing.at, e.sign) === 'right');
+  const pool = right.length > 0 ? right : cluster;
+  return pool.reduce((best, e) => (e.crossing.distance < best.crossing.distance ? e : best));
 }
 
 function earliestMs(result: SignResult): number {
