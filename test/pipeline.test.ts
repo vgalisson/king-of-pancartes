@@ -67,6 +67,8 @@ describe('orderByTime', () => {
     const earlySign: Sign = { id: 'early', lat: 48.1005, lon: -1.6, type: 'city', name: 'Northville', source: 'osm' };
     const results = computeResults([alice, bob], [lateSign, earlySign, offRouteSign], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
     const ordered = orderByTime(results);
+    expect(ordered[0].sign.id).toBe('early');
+    expect(ordered[1].sign.id).toBe('late');
     expect(ordered[ordered.length - 1].sign.id).toBe('off'); // no-contest last
   });
 });

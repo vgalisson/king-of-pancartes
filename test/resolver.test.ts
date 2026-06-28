@@ -21,6 +21,7 @@ describe('resolveSign', () => {
     expect(r.status).toBe('decided');
     expect(r.winnerId).toBe('alice');
     expect(r.points).toBe(3); // departement
+    expect(r.lowConfidence).toBe(false);
   });
 
   it('a clear gap (>= 1s) is decided for the earliest rider', () => {
@@ -32,6 +33,7 @@ describe('resolveSign', () => {
     expect(r.winnerId).toBe('alice');
     expect(r.crossings[0].riderId).toBe('alice'); // sorted ascending
     expect(r.points).toBe(3);
+    expect(r.lowConfidence).toBe(false);
   });
 
   it('a sub-second gap is a photo-finish with no winner and no points', () => {
@@ -42,6 +44,7 @@ describe('resolveSign', () => {
     expect(r.status).toBe('photo-finish');
     expect(r.winnerId).toBeNull();
     expect(r.points).toBe(0);
+    expect(r.lowConfidence).toBe(false);
   });
 });
 
