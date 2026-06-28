@@ -54,6 +54,26 @@ first.** Everything else is presentation.
 - **Cross-device timing is trusted.** GPS timestamps are satellite-synced UTC,
   so comparing timestamps across riders' devices is valid to sub-second. This is
   the fact that makes "who was first" solvable without absolute calibration.
+- **Photo finishes go to manual review.** GPS can't reliably resolve gaps under
+  ~1 s (see *Timing Precision Limit* below), so the tool does not guess: such
+  sprints are flagged contested and a human picks the winner in the UI. The
+  riders saw it in real life.
+
+## Timing Precision Limit
+
+Two effects bound how finely we can order riders:
+
+1. **Sampling rate** — devices typically record at 1 Hz, so raw timestamps land
+   on whole seconds. Interpolation (below) recovers a sub-second *estimate* of
+   the crossing instant from where the rider was closest to the sign between two
+   1-second points.
+2. **Position accuracy** — each GPS point is good to ~3–5 m. At sprint speed
+   (~40 km/h ≈ 11 m/s), that is ~±0.3–0.5 s of timing uncertainty, and two
+   devices may err differently at the same instant.
+
+Consequence: gaps ≥ ~1 s are callable with confidence; gaps below that are
+within the noise floor and **cannot** be resolved from GPS alone. Those become
+photo finishes (manual review). The 1 s threshold is tunable.
 
 ## Honest Risk: Sign Coverage
 
@@ -107,17 +127,26 @@ Caches results to avoid re-querying. Returns `Sign[]`.
   at speed).
 - Returns `Crossing | null` (null = rider's track never came within R).
 
-**Race Resolver** — Per sign, collect all riders' crossings, sort by timestamp.
-Earliest = winner. Near-ties (gap < 1 s) flagged as photo finishes. Applies
-tiered points to the winner.
+**Race Resolver** — Per sign, collect all riders' crossings, sort by timestamp,
+and assign a `status`:
+- `decided` — clear leader (single finisher, or gap to 2nd ≥ threshold). Winner
+  and points assigned automatically.
+- `photo-finish` — top two within the threshold (default 1 s). **No automatic
+  winner**; awaits manual resolution. Points are withheld until resolved.
+- `no-contest` — zero riders passed the sign. No winner, no points.
+
+Manual resolution of a photo finish (a human choosing the winner in the UI) sets
+the winner and awards the points.
 
 **Scorer** — Aggregates winner points per rider into a leaderboard.
 
 **UI** — Leaflet map showing all routes and sign markers colored by winner.
 Right-hand panel with two tabs:
 - **Timeline:** signs in chronological order; selecting one zooms the map to it
-  and shows the sprint detail (arrival order, time gaps, points awarded).
-- **Leaderboard:** per-rider totals.
+  and shows the sprint detail (arrival order, time gaps, points awarded). A
+  `photo-finish` sign is visibly flagged and offers a **resolve** control to pick
+  the winner; the leaderboard updates on resolution.
+- **Leaderboard:** per-rider totals (excludes unresolved photo finishes).
 
 ## Data Model
 
@@ -150,10 +179,11 @@ type Crossing = {
 
 type SignResult = {
   sign: Sign;
-  crossings: Crossing[];  // sorted by time
-  winnerId: string | null;
-  points: number;
-  photoFinish: boolean;
+  crossings: Crossing[];                          // sorted by time
+  status: 'decided' | 'photo-finish' | 'no-contest';
+  winnerId: string | null;                        // null while photo-finish unresolved, or no-contest
+  resolvedManually: boolean;                      // true if a human decided a photo finish
+  points: number;                                 // awarded only once a winner exists
 };
 
 type ScoreRow = { riderId: string; riderName: string; totalPoints: number };
@@ -176,7 +206,9 @@ type ScoreRow = { riderId: string; riderName: string; totalPoints: number };
 - **GPX with no timestamps:** reject (the whole mechanic needs time); tell the user.
 - **Overpass unavailable / rate-limited:** surface an error and allow retry;
   manual pins still work.
-- **Sign passed by zero riders:** show it as uncontested (no winner, no points).
+- **Sign passed by zero riders:** `no-contest` (no winner, no points).
+- **Photo finish (top two within threshold):** no auto-winner; flagged for
+  manual resolution, points withheld until resolved.
 - **No signs found in bbox:** prompt the user to add manual pins.
 
 ## Testing
@@ -186,6 +218,8 @@ type ScoreRow = { riderId: string; riderName: string; totalPoints: number };
   interpolation and the near-tie / photo-finish logic.
 - A realistic fixture: two synthetic tracks passing one sign seconds apart, to
   assert correct winner ordering.
+- Photo-finish fixture: two tracks passing within the threshold, to assert
+  `status === 'photo-finish'`, no auto-winner, and that manual resolution awards
+  the points correctly.
 - Sign Provider tested against a recorded/mocked Overpass response (no live
   network in tests).
-```
