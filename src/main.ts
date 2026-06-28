@@ -3,6 +3,8 @@ import './ui/styles.css';
 import { parseGpx } from './parser';
 import { getOsmData } from './signProvider';
 import { computeResults, orderByTime } from './pipeline';
+import { synchronizeTracks } from './sync';
+import type { RiderSync } from './sync';
 import { computeLeaderboard } from './scorer';
 import { resolvePhotoFinish } from './resolver';
 import { RaceMap } from './ui/map';
@@ -15,6 +17,7 @@ let tracks: Track[] = [];
 let signs: Sign[] = [];
 let places: Place[] = [];
 let results: SignResult[] = [];
+let syncs: RiderSync[] = []; // per-rider clock-offset correction applied before scoring
 // Not-passed signs the user has opted to draw on the map (by sign id).
 let shownOnMap = new Set<string>();
 
@@ -69,6 +72,14 @@ function nameById(): Map<string, string> {
   return new Map(tracks.map((t) => [t.riderId, t.riderName]));
 }
 
+// Short clock-sync indicator shown next to a rider's name.
+function syncBadge(sync: RiderSync): string {
+  if (sync.reference) return '⏱ ref';
+  if (!sync.matched) return '⏱ unsynced';
+  const sec = Math.round(sync.appliedMs / 1000);
+  return sec === 0 ? '⏱ ±0s' : `⏱ ${sec > 0 ? '+' : ''}${sec}s`;
+}
+
 // Re-render only the name-dependent views (timeline + leaderboard).
 // Used after a rider rename so the map is NOT re-fit/zoomed and the
 // pipeline is NOT recomputed (which would wipe manual photo-finish results).
@@ -106,12 +117,31 @@ function renderRiders(): void {
     });
 
     wrap.append(swatch, input);
+
+    const sync = syncs.find((s) => s.riderId === track.riderId);
+    if (sync) {
+      const badge = document.createElement('span');
+      badge.className = 'kp-sync';
+      badge.textContent = syncBadge(sync);
+      badge.title = sync.reference
+        ? 'Reference clock — other riders are aligned to this one'
+        : sync.matched
+          ? `Clock offset corrected by ${(sync.appliedMs / 1000).toFixed(0)}s to match the reference rider`
+          : 'No shared route with the reference rider — clock not corrected';
+      wrap.append(badge);
+    }
+
     ridersEl.append(wrap);
   });
 }
 
 function recomputeAndRender(): void {
-  results = computeResults(tracks, signs, places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+  // Align devices onto one clock before scoring, so per-device clock skew
+  // (often ~10s) can't decide "who was first". Positions are unchanged, so the
+  // map and rider list still use the original tracks.
+  const synced = synchronizeTracks(tracks);
+  syncs = synced.syncs;
+  results = computeResults(synced.tracks, signs, places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
   shownOnMap = new Set(); // signs differ per upload; drop stale map toggles
   raceMap.setRiderColors(tracks.map((t) => t.riderId));
   renderMap();

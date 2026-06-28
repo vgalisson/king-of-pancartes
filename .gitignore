@@ -2,3 +2,6 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Rider GPX exports — personal ride data, not part of the codebase
+*.gpx
