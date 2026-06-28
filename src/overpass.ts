@@ -23,7 +23,7 @@ export function parseOverpassResponse(json: unknown): Sign[] {
   if (!Array.isArray(elements)) return [];
   const signs: Sign[] = [];
   for (const el of elements as OverpassElement[]) {
-    if (el.type !== 'node' || typeof el.lat !== 'number' || typeof el.lon !== 'number') continue;
+    if (el.type !== 'node' || typeof el.id !== 'number' || typeof el.lat !== 'number' || typeof el.lon !== 'number') continue;
     signs.push({
       id: `osm/${el.id}`,
       lat: el.lat,

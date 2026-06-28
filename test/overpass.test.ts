@@ -38,6 +38,19 @@ describe('parseOverpassResponse', () => {
     expect(parseOverpassResponse({})).toEqual([]);
     expect(parseOverpassResponse(null)).toEqual([]);
   });
+
+  it('skips elements with a missing or non-numeric id', () => {
+    const payload = {
+      elements: [
+        { type: 'node', id: 111, lat: 48.1015, lon: -1.6001, tags: { name: 'Rennes' } },
+        { type: 'node', lat: 48.2, lon: -1.5, tags: { name: 'No id' } },
+        { type: 'node', id: 'abc', lat: 48.3, lon: -1.4, tags: { name: 'String id' } },
+      ],
+    };
+    const signs = parseOverpassResponse(payload);
+    expect(signs).toHaveLength(1);
+    expect(signs[0].id).toBe('osm/111');
+  });
 });
 
 describe('fetchSigns', () => {
@@ -49,6 +62,10 @@ describe('fetchSigns', () => {
 
     const signs = await fetchSigns(bbox, fakeFetch as unknown as typeof fetch);
     expect(fakeFetch).toHaveBeenCalledOnce();
+    expect(fakeFetch).toHaveBeenCalledWith(
+      expect.stringContaining('overpass'),
+      expect.objectContaining({ method: 'POST' }),
+    );
     expect(signs).toHaveLength(3);
   });
 
