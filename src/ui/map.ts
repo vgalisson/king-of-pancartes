@@ -20,6 +20,11 @@ export class RaceMap {
     this.layer.addTo(this.map);
   }
 
+  // Exposes the Leaflet map so the replay controller can animate on the same view.
+  getMap(): L.Map {
+    return this.map;
+  }
+
   setRiderColors(riderIds: string[]): void {
     this.colorByRider.clear();
     riderIds.forEach((id, i) => this.colorByRider.set(id, riderColor(i)));

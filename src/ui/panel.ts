@@ -8,6 +8,7 @@ export class SidePanel {
   private dismissCb: (signId: string) => void = () => {};
   private toggleMapCb: (signId: string, show: boolean) => void = () => {};
   private toggleAllMapCb: (signIds: string[], show: boolean) => void = () => {};
+  private replayCb: (signId: string) => void = () => {};
 
   constructor(container: HTMLElement) {
     this.root = container;
@@ -33,6 +34,11 @@ export class SidePanel {
   // Toggle every not-passed sign on/off the map at once.
   onToggleMapAll(cb: (signIds: string[], show: boolean) => void): void {
     this.toggleAllMapCb = cb;
+  }
+
+  // Start the on-map replay for a contested sign.
+  onReplay(cb: (signId: string) => void): void {
+    this.replayCb = cb;
   }
 
   render(
@@ -78,13 +84,23 @@ export class SidePanel {
     for (const res of contested) {
       const row = document.createElement('div');
       row.className = 'kp-row';
-      row.style.cursor = 'pointer';
+
+      const head = document.createElement('div');
+      head.className = 'kp-row-top';
 
       const title = document.createElement('div');
       title.className = 'kp-row-title';
+      title.style.cursor = 'pointer';
       title.textContent = signLabel(res);
       title.onclick = () => this.selectCb(res.sign.id);
-      row.append(title);
+
+      const replayBtn = document.createElement('button');
+      replayBtn.className = 'kp-replay-btn';
+      replayBtn.textContent = '▶ Replay';
+      replayBtn.onclick = () => this.replayCb(res.sign.id);
+
+      head.append(title, replayBtn);
+      row.append(head);
 
       const detail = document.createElement('div');
       detail.className = 'kp-row-detail';
