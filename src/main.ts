@@ -87,6 +87,9 @@ fileInput.addEventListener('change', async () => {
 
   if (tracks.length === 0) {
     status.textContent = errors.join(' | ') || 'No valid GPX files.';
+    signs = [];
+    results = [];
+    recomputeAndRender();
     return;
   }
 

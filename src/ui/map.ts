@@ -51,7 +51,9 @@ export class RaceMap {
       const marker = L.circleMarker(latlng, {
         radius: 7, color: '#333', weight: 1, fillColor: color, fillOpacity: 0.9,
       }).addTo(this.layer);
-      marker.bindTooltip(sign.name ?? sign.type);
+      const label = document.createElement('span');
+      label.textContent = sign.name ?? sign.type;
+      marker.bindTooltip(label);
       marker.on('click', () => this.clickCb(sign.id));
     }
 
