@@ -17,9 +17,11 @@ export function parseGpx(xml: string, fallbackName: string): Track {
     throw new Error('Invalid GPX: XML could not be parsed');
   }
 
+  const trk = doc.getElementsByTagName('trk')[0];
   const riderName =
-    firstTagText(doc, 'name') /* <trk><name> or <metadata><name>, whichever comes first */
-    || fallbackName;
+    (trk && firstTagText(trk, 'name')) || // <trk><name> takes priority
+    firstTagText(doc, 'name') ||          // fall back to <metadata>/document-level <name>
+    fallbackName;
 
   const points: GeoPoint[] = [];
   const trkpts = doc.getElementsByTagName('trkpt');

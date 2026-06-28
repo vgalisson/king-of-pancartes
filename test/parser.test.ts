@@ -17,6 +17,17 @@ describe('parseGpx', () => {
     expect(parseGpx(noName, 'frombob.gpx').riderName).toBe('frombob.gpx');
   });
 
+  it('prefers <trk><name> over a <metadata><name> activity title', () => {
+    const withMetadata =
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+      '<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">' +
+      '<metadata><name>Some Ride Title</name></metadata>' +
+      '<trk><name>Alice</name><trkseg>' +
+      '<trkpt lat="48.1000" lon="-1.6000"><time>2026-06-28T08:00:00Z</time></trkpt>' +
+      '</trkseg></trk></gpx>';
+    expect(parseGpx(withMetadata, 'x').riderName).toBe('Alice');
+  });
+
   it('parses all timestamped points in order', () => {
     const t = parseGpx(sample, 'x');
     expect(t.points).toHaveLength(3);
@@ -38,7 +49,7 @@ describe('parseGpx', () => {
   });
 
   it('throws on invalid XML', () => {
-    expect(() => parseGpx('<gpx><trk', 'x')).toThrow();
+    expect(() => parseGpx('<gpx><trk', 'x')).toThrow('Invalid GPX');
   });
 
   it('throws when no timestamped points remain', () => {
