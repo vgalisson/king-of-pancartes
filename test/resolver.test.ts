@@ -13,6 +13,7 @@ describe('resolveSign', () => {
     expect(r.status).toBe('no-contest');
     expect(r.winnerId).toBeNull();
     expect(r.points).toBe(0);
+    expect(r.lowConfidence).toBe(false);
   });
 
   it('a lone finisher is decided and wins the tier points', () => {

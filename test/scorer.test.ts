@@ -9,7 +9,7 @@ const tracks: Track[] = [
 ];
 const sign = (id: string): Sign => ({ id, lat: 0, lon: 0, type: 'city', source: 'osm' });
 const result = (id: string, winnerId: string | null, points: number, status: SignResult['status']): SignResult =>
-  ({ sign: sign(id), crossings: [], status, winnerId, resolvedManually: false, points });
+  ({ sign: sign(id), crossings: [], status, winnerId, resolvedManually: false, points, lowConfidence: false });
 
 describe('computeLeaderboard', () => {
   it('sums winner points and includes everyone, sorted by points desc', () => {

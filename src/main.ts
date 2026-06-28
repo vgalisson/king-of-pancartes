@@ -9,10 +9,11 @@ import { RaceMap } from './ui/map';
 import { SidePanel } from './ui/panel';
 import { riderColor } from './ui/colors';
 import { DEFAULT_RADIUS_M, DEFAULT_SCORING } from './types';
-import type { Sign, SignResult, Track } from './types';
+import type { Place, Sign, SignResult, Track } from './types';
 
 let tracks: Track[] = [];
 let signs: Sign[] = [];
+let places: Place[] = [];
 let results: SignResult[] = [];
 
 function buildLayout(): {
@@ -92,7 +93,7 @@ function renderRiders(): void {
 }
 
 function recomputeAndRender(): void {
-  results = computeResults(tracks, signs, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+  results = computeResults(tracks, signs, places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
   raceMap.setRiderColors(tracks.map((t) => t.riderId));
   raceMap.render(tracks, results);
   renderRiders();
@@ -128,6 +129,7 @@ fileInput.addEventListener('change', async () => {
   if (tracks.length === 0) {
     status.textContent = errors.join(' | ') || 'No valid GPX files.';
     signs = [];
+    places = [];
     results = [];
     recomputeAndRender();
     return;
@@ -135,11 +137,14 @@ fileInput.addEventListener('change', async () => {
 
   try {
     status.textContent = 'Fetching signs from OpenStreetMap…';
-    signs = (await getOsmData(tracks, [])).signs;
+    const osm = await getOsmData(tracks, []);
+    signs = osm.signs;
+    places = osm.places;
     status.textContent = `${tracks.length} riders · ${signs.length} signs` +
       (errors.length ? ` · ${errors.length} file error(s)` : '');
   } catch (e) {
     signs = [];
+    places = [];
     status.textContent = `Sign lookup failed: ${(e as Error).message}`;
   }
 

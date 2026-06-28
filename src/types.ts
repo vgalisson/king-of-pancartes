@@ -39,6 +39,7 @@ export type SignResult = {
   winnerId: string | null;
   resolvedManually: boolean;
   points: number; // points awarded to the winner (0 until a winner exists)
+  lowConfidence: boolean; // town centre undetermined → entry assumed, flag for review
 };
 
 export type ScoreRow = {

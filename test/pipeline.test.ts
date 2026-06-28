@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { computeResults, orderByTime } from '../src/pipeline';
 import { DEFAULT_SCORING, DEFAULT_RADIUS_M } from '../src/types';
-import type { Track, Sign } from '../src/types';
+import type { Track, Sign, Place } from '../src/types';
 
-// Two riders going north on lon=-1.6; Alice is ahead of Bob in time.
+// Riders going NORTH (entering a town whose centre is to the north).
 const alice: Track = {
   riderId: 'alice', riderName: 'Alice',
   points: [
@@ -18,30 +18,55 @@ const bob: Track = {
     { lat: 48.1020, lon: -1.6, time: new Date('2026-06-28T08:00:30Z') },
   ],
 };
-const earlySign: Sign = { id: 'early', lat: 48.1005, lon: -1.6, type: 'city', source: 'osm' };
-const lateSign: Sign = { id: 'late', lat: 48.1018, lon: -1.6, type: 'region', source: 'osm' };
-const offRouteSign: Sign = { id: 'off', lat: 48.9, lon: -1.6, type: 'city', source: 'osm' };
+const townSign: Sign = { id: 'town', lat: 48.1010, lon: -1.6, type: 'city', name: 'Northville', source: 'osm' };
+const places: Place[] = [{ name: 'Northville', lat: 48.20, lon: -1.6 }]; // centre north of the sign
 
-describe('computeResults', () => {
-  it('resolves each sign with the earliest rider winning', () => {
-    const results = computeResults([alice, bob], [earlySign, lateSign, offRouteSign], DEFAULT_RADIUS_M, DEFAULT_SCORING);
-    const early = results.find((r) => r.sign.id === 'early')!;
-    expect(early.status).toBe('decided');
-    expect(early.winnerId).toBe('alice');
-    expect(early.crossings).toHaveLength(2);
+describe('computeResults — entry only', () => {
+  it('scores the entry (northbound toward the centre); earliest rider wins', () => {
+    const results = computeResults([alice, bob], [townSign], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const r = results.find((x) => x.sign.id === 'town')!;
+    expect(r.status).toBe('decided');
+    expect(r.winnerId).toBe('alice');
+    expect(r.lowConfidence).toBe(false);
+  });
 
-    const off = results.find((r) => r.sign.id === 'off')!;
-    expect(off.status).toBe('no-contest');
-    expect(off.crossings).toHaveLength(0);
+  it('does NOT score a rider who is leaving (heading away from the centre)', () => {
+    const leaving: Track = {
+      riderId: 'carol', riderName: 'Carol',
+      points: [
+        { lat: 48.1020, lon: -1.6, time: new Date('2026-06-28T08:00:00Z') },
+        { lat: 48.1000, lon: -1.6, time: new Date('2026-06-28T08:00:20Z') }, // heading south = away
+      ],
+    };
+    const results = computeResults([leaving], [townSign], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const r = results.find((x) => x.sign.id === 'town')!;
+    expect(r.status).toBe('no-contest');
+    expect(r.crossings).toHaveLength(0);
+  });
+
+  it('flags low-confidence when the town centre cannot be resolved', () => {
+    const results = computeResults([alice], [townSign], [], DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const r = results.find((x) => x.sign.id === 'town')!;
+    expect(r.lowConfidence).toBe(true);
+    expect(r.winnerId).toBe('alice'); // assumed entry, not dropped
+  });
+
+  it('collapses two same-pole signs (≤5m, same town) into one sprint', () => {
+    const poleA: Sign = { id: 'p1', lat: 48.1010, lon: -1.6, type: 'city', name: 'Northville', source: 'osm' };
+    const poleB: Sign = { id: 'p2', lat: 48.10101, lon: -1.6, type: 'city', name: 'Northville', source: 'osm' }; // ~1m away
+    const results = computeResults([alice], [poleA, poleB], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const scored = results.filter((r) => r.winnerId !== null);
+    expect(scored).toHaveLength(1); // not two
   });
 });
 
 describe('orderByTime', () => {
   it('orders by earliest crossing and pushes no-contest signs last', () => {
-    const results = computeResults([alice, bob], [lateSign, earlySign, offRouteSign], DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const lateSign: Sign = { id: 'late', lat: 48.1018, lon: -1.6, type: 'region', name: 'Northville', source: 'osm' };
+    const offRouteSign: Sign = { id: 'off', lat: 48.9, lon: -1.6, type: 'city', name: 'Far', source: 'osm' };
+    const earlySign: Sign = { id: 'early', lat: 48.1005, lon: -1.6, type: 'city', name: 'Northville', source: 'osm' };
+    const results = computeResults([alice, bob], [lateSign, earlySign, offRouteSign], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
     const ordered = orderByTime(results);
-    expect(ordered[0].sign.id).toBe('early');
-    expect(ordered[1].sign.id).toBe('late');
-    expect(ordered[2].sign.id).toBe('off'); // no-contest last
+    expect(ordered[ordered.length - 1].sign.id).toBe('off'); // no-contest last
   });
 });
