@@ -19,6 +19,8 @@ export type Sign = {
   source: 'osm' | 'manual';
 };
 
+export type Place = { name: string; lat: number; lon: number };
+
 export type Crossing = {
   riderId: string;
   signId: string;
