@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { replayWindow, interpolatePosition, crossingOrder } from '../src/replay';
+import { replayWindow, interpolatePosition, crossingOrder, speedKmh } from '../src/replay';
+import { haversine } from '../src/geo';
 import type { Crossing, Track } from '../src/types';
 
 const track = (riderId: string, pts: [number, number, number][]): Track => ({
@@ -55,5 +56,23 @@ describe('crossingOrder', () => {
     const order = crossingOrder([crossing('b', 200), crossing('a', 100)]);
     expect(order.map((o) => o.riderId)).toEqual(['a', 'b']);
     expect(order[0].timeMs).toBe(100);
+  });
+});
+
+describe('speedKmh', () => {
+  const t = track('a', [[48.0, -1.0, 0], [48.0, -0.99, 10_000]]); // one 10s segment
+
+  it('reports the segment speed in km/h (distance / time)', () => {
+    const expected = (haversine({ lat: 48, lon: -1 }, { lat: 48, lon: -0.99 }) / 10) * 3.6;
+    expect(speedKmh(t, 5_000)).toBeCloseTo(expected, 6);
+  });
+
+  it('returns null outside the recorded range', () => {
+    expect(speedKmh(t, -1)).toBeNull();
+    expect(speedKmh(t, 10_001)).toBeNull();
+  });
+
+  it('returns null for a single-point track', () => {
+    expect(speedKmh(track('a', [[48, -1, 0]]), 0)).toBeNull();
   });
 });

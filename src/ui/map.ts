@@ -56,9 +56,14 @@ export class RaceMap {
       const latlng: L.LatLngTuple = [sign.lat, sign.lon];
       this.signLatLng.set(sign.id, latlng);
       allLatLngs.push(latlng);
-      const marker = L.circleMarker(latlng, {
-        radius: 7, color: '#333', weight: 1, fillColor: color, fillOpacity: 0.9,
-      }).addTo(this.layer);
+      // A checkered finish flag on a disc tinted with the winner's color.
+      const icon = L.divIcon({
+        className: 'kp-sign-flag',
+        html: `<span class="kp-sign-flag-disc" style="background:${color}">🏁</span>`,
+        iconSize: [24, 24],
+        iconAnchor: [12, 12],
+      });
+      const marker = L.marker(latlng, { icon }).addTo(this.layer);
       const label = document.createElement('span');
       label.textContent = sign.name ?? sign.type;
       marker.bindTooltip(label);

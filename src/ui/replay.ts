@@ -1,7 +1,7 @@
 import L from 'leaflet';
 import type { Crossing, Sign, Track } from '../types';
 import { haversine } from '../geo';
-import { replayWindow, interpolatePosition, crossingOrder } from '../replay';
+import { replayWindow, interpolatePosition, crossingOrder, speedKmh } from '../replay';
 import { formatClock } from './format';
 
 const DEFAULT_LEAD_IN_MS = 30_000;
@@ -34,7 +34,7 @@ export class ReplayController {
 
   private layer = L.layerGroup();
   private dots = new Map<string, L.CircleMarker>();
-  private rows = new Map<string, { dist: HTMLElement; stamp: HTMLElement }>();
+  private rows = new Map<string, { dist: HTMLElement; speed: HTMLElement; stamp: HTMLElement }>();
 
   private bar!: HTMLElement;
   private readout!: HTMLElement;
@@ -72,12 +72,10 @@ export class ReplayController {
   private buildDots(): void {
     for (const t of this.d.tracks) {
       const color = this.d.colorByRider.get(t.riderId) ?? '#888';
+      // No name label on the dot — the readout panel already lists each rider.
       const marker = L.circleMarker([0, 0], {
         radius: 7, color: '#222', weight: 2, fillColor: color, fillOpacity: 1,
       });
-      const label = document.createElement('span');
-      label.textContent = this.d.nameById.get(t.riderId) ?? t.riderId;
-      marker.bindTooltip(label, { permanent: true, direction: 'right', offset: [8, 0] });
       this.dots.set(t.riderId, marker);
     }
   }
@@ -160,12 +158,15 @@ export class ReplayController {
       const dist = document.createElement('span');
       dist.className = 'kp-replay-dist';
 
+      const speed = document.createElement('span');
+      speed.className = 'kp-replay-kmh';
+
       const stamp = document.createElement('span');
       stamp.className = 'kp-replay-stamp';
 
-      row.append(sw, name, dist, stamp);
+      row.append(sw, name, dist, speed, stamp);
       panel.append(row);
-      this.rows.set(t.riderId, { dist, stamp });
+      this.rows.set(t.riderId, { dist, speed, stamp });
     }
 
     L.DomEvent.disableClickPropagation(panel);
@@ -190,6 +191,8 @@ export class ReplayController {
       }
       const row = this.rows.get(t.riderId)!;
       row.dist.textContent = pos ? `${Math.round(haversine(pos, this.d.sign))} m` : '—';
+      const kmh = speedKmh(t, this.currentMs);
+      row.speed.textContent = kmh === null ? '—' : `${Math.round(kmh)} km/h`;
     }
 
     for (const o of this.order) {

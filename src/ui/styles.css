@@ -45,4 +45,9 @@ html, body, #app { height: 100%; margin: 0; font-family: system-ui, sans-serif; 
 .kp-replay-row { display: flex; align-items: center; gap: 6px; padding: 2px 0; }
 .kp-replay-name { flex: 1; }
 .kp-replay-dist { font-variant-numeric: tabular-nums; color: #333; min-width: 48px; text-align: right; }
+.kp-replay-kmh { font-variant-numeric: tabular-nums; color: #555; min-width: 56px; text-align: right; }
 .kp-replay-stamp { color: #1a7f37; font-variant-numeric: tabular-nums; min-width: 74px; text-align: right; }
+.kp-sign-flag { background: none; border: none; }
+.kp-sign-flag-disc { display: flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #333; font-size: 14px; line-height: 1; }
