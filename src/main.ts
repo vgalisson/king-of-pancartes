@@ -1,7 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import './ui/styles.css';
 import { parseGpx } from './parser';
-import { getSigns } from './signProvider';
+import { getOsmData } from './signProvider';
 import { computeResults, orderByTime } from './pipeline';
 import { computeLeaderboard } from './scorer';
 import { resolvePhotoFinish } from './resolver';
@@ -135,7 +135,7 @@ fileInput.addEventListener('change', async () => {
 
   try {
     status.textContent = 'Fetching signs from OpenStreetMap…';
-    signs = await getSigns(tracks, []);
+    signs = (await getOsmData(tracks, [])).signs;
     status.textContent = `${tracks.length} riders · ${signs.length} signs` +
       (errors.length ? ` · ${errors.length} file error(s)` : '');
   } catch (e) {
