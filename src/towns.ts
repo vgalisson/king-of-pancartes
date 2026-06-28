@@ -5,7 +5,7 @@ export function normalizeName(name: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '') // strip diacritics
     .toLowerCase()
-    .replace(/[''_-]/g, ' ')
+    .replace(/['’_-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -11,6 +11,7 @@ describe('normalizeName', () => {
     expect(normalizeName('vern sur seiche')).toBe('vern sur seiche');
     expect(normalizeName('Saint-Médard-sur-Ille')).toBe('saint medard sur ille');
     expect(normalizeName("Parc d'Activités")).toBe('parc d activites');
+    expect(normalizeName('Parc d’Activités')).toBe('parc d activites');
   });
 });
 
