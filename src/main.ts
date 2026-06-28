@@ -10,6 +10,7 @@ import { resolvePhotoFinish } from './resolver';
 import { RaceMap } from './ui/map';
 import { SidePanel } from './ui/panel';
 import { riderColor } from './ui/colors';
+import { ReplayController } from './ui/replay';
 import { DEFAULT_RADIUS_M, DEFAULT_SCORING } from './types';
 import type { Place, Sign, SignResult, Track } from './types';
 
@@ -20,6 +21,8 @@ let results: SignResult[] = [];
 let syncs: RiderSync[] = []; // per-rider clock-offset correction applied before scoring
 // Not-passed signs the user has opted to draw on the map (by sign id).
 let shownOnMap = new Set<string>();
+let syncedTracks: Track[] = []; // clock-synced tracks, reused by the replay
+let replay: ReplayController | null = null;
 
 function buildLayout(): {
   mapEl: HTMLElement;
@@ -139,8 +142,10 @@ function recomputeAndRender(): void {
   // Align devices onto one clock before scoring, so per-device clock skew
   // (often ~10s) can't decide "who was first". Positions are unchanged, so the
   // map and rider list still use the original tracks.
+  if (replay) { replay.destroy(); replay = null; } // a recompute invalidates the open replay
   const synced = synchronizeTracks(tracks);
   syncs = synced.syncs;
+  syncedTracks = synced.tracks;
   results = computeResults(synced.tracks, signs, places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
   shownOnMap = new Set(); // signs differ per upload; drop stale map toggles
   raceMap.setRiderColors(tracks.map((t) => t.riderId));
@@ -183,6 +188,23 @@ panel.onToggleMapAll((signIds, show) => {
   }
   renderMap();
   renderPanel(); // re-sync the individual checkboxes
+});
+
+panel.onReplay((signId) => {
+  if (replay) { replay.destroy(); replay = null; }
+  const result = results.find((r) => r.sign.id === signId);
+  if (!result || result.crossings.length === 0) return;
+  raceMap.focusSign(signId);
+  const colorByRider = new Map(tracks.map((t, i) => [t.riderId, riderColor(i)]));
+  replay = new ReplayController({
+    map: raceMap.getMap(),
+    tracks: syncedTracks,
+    sign: result.sign,
+    crossings: result.crossings,
+    colorByRider,
+    nameById: nameById(),
+    onExit: () => { replay = null; },
+  });
 });
 
 fileInput.addEventListener('change', async () => {
