@@ -38,8 +38,9 @@ export function computeResults(
     centreByTown.set(key, resolveTownCentre(townSigns, places));
   }
 
-  // 1. Gather entering crossings (sign + crossing), and remember which town centres were missing/ambiguous.
-  const lowConfTowns = new Set<string>();
+  // 1. Gather entering crossings (sign + crossing). Track per-sign ambiguity: a sign is
+  //    low-confidence if its town centre is null OR one of THAT sign's own crossings is ambiguous.
+  const lowConfSigns = new Set<string>();
   const entries: Entry[] = [];
   for (const sign of collapsed) {
     const key = townKey(sign);
@@ -48,13 +49,12 @@ export function computeResults(
       const crossing = detectCrossing(sign, track, radiusM);
       if (!crossing) continue;
       if (centre === null) {
-        entries.push({ sign, crossing });
-        lowConfTowns.add(key);
+        entries.push({ sign, crossing }); // can't determine direction → assume entry (low-confidence)
         continue;
       }
       const dir = classifyDirection(crossing.heading, sign, centre);
       if (dir === 'leaving') continue;
-      if (dir === 'ambiguous') lowConfTowns.add(key);
+      if (dir === 'ambiguous') lowConfSigns.add(sign.id);
       entries.push({ sign, crossing });
     }
   }
@@ -71,8 +71,9 @@ export function computeResults(
     else bySign.set(e.sign.id, [e.crossing]);
   }
   return collapsed.map((sign) => {
-    const result = resolveSign(sign, bySign.get(sign.id) ?? [], opts);
-    return { ...result, lowConfidence: lowConfTowns.has(townKey(sign)) };
+    const centre = centreByTown.get(townKey(sign)) ?? null;
+    const lowConfidence = centre === null || lowConfSigns.has(sign.id);
+    return { ...resolveSign(sign, bySign.get(sign.id) ?? [], opts), lowConfidence };
   });
 }
 

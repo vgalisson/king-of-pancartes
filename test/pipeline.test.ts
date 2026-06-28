@@ -91,6 +91,31 @@ describe('computeResults — same-edge pair (opposite sides of road)', () => {
   });
 });
 
+describe('computeResults — lowConfidence is per-sign', () => {
+  it('flags a no-contest sign whose town centre is unresolvable as low-confidence', () => {
+    // Sign far off every rider's route (no crossing) in a town with no place match
+    // and fewer than 3 signs → centre is null → must still report lowConfidence.
+    const offRouteSign: Sign = { id: 'lonely', lat: 48.9, lon: -1.6, type: 'city', name: 'Nowhere', source: 'osm' };
+    const results = computeResults([alice], [offRouteSign], [], DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const r = results.find((x) => x.sign.id === 'lonely')!;
+    expect(r.status).toBe('no-contest');
+    expect(r.lowConfidence).toBe(true);
+  });
+
+  it('keeps a clearly-entered sign low-confidence false even when another sign in a different, centreless town is low-confidence', () => {
+    // townSign: alice clearly enters northbound toward the known centre → not low-confidence.
+    // centreless: a sign in a town with no place match → low-confidence, but that
+    // flag must NOT leak onto townSign.
+    const centreless: Sign = { id: 'centreless', lat: 48.9, lon: -1.6, type: 'city', name: 'Othertown', source: 'osm' };
+    const someplaces: Place[] = [{ name: 'Northville', lat: 48.20, lon: -1.6 }]; // Othertown unresolved
+    const results = computeResults([alice], [townSign, centreless], someplaces, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const clear = results.find((x) => x.sign.id === 'town')!;
+    const flagged = results.find((x) => x.sign.id === 'centreless')!;
+    expect(clear.lowConfidence).toBe(false);
+    expect(flagged.lowConfidence).toBe(true);
+  });
+});
+
 describe('orderByTime', () => {
   it('orders by earliest crossing and pushes no-contest signs last', () => {
     const lateSign: Sign = { id: 'late', lat: 48.1018, lon: -1.6, type: 'region', name: 'Northville', source: 'osm' };
