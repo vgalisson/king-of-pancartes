@@ -18,11 +18,14 @@ describe('boundingBox', () => {
     expect(b.west).toBeLessThan(-1.60);
     expect(b.east).toBeGreaterThan(-1.50);
   });
+
+  it('throws when given a track with no points', () => {
+    expect(() => boundingBox([{ riderId: 'r', riderName: 'R', points: [] }])).toThrow('no track points');
+  });
 });
 
 describe('getSigns', () => {
   it('merges OSM signs with manual pins', async () => {
-    const osm: Sign = { id: 'osm/1', lat: 48.15, lon: -1.55, type: 'city', source: 'osm' };
     const fakeFetch = vi.fn().mockResolvedValue({
       ok: true, json: async () => ({ elements: [{ type: 'node', id: 1, lat: 48.15, lon: -1.55, tags: {} }] }),
     } as Response);
@@ -31,7 +34,6 @@ describe('getSigns', () => {
     const signs = await getSigns([track], [manual], fakeFetch as unknown as typeof fetch);
     expect(signs.map((s) => s.id)).toContain('osm/1');
     expect(signs.map((s) => s.id)).toContain('manual/a');
-    expect(osm.id).toBe('osm/1'); // sanity
   });
 
   it('skips the network when there are no tracks', async () => {

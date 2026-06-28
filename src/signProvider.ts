@@ -13,6 +13,9 @@ export function boundingBox(tracks: Track[], bufferMeters = 200): BBox {
       east = Math.max(east, p.lon);
     }
   }
+  if (!Number.isFinite(south)) {
+    throw new Error('boundingBox: no track points provided');
+  }
   const dLat = bufferMeters / METERS_PER_DEG_LAT;
   const midLat = (south + north) / 2;
   const dLon = bufferMeters / (METERS_PER_DEG_LAT * Math.cos((midLat * Math.PI) / 180));
