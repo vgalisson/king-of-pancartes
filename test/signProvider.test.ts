@@ -1,0 +1,44 @@
+import { describe, it, expect, vi } from 'vitest';
+import { boundingBox, getSigns } from '../src/signProvider';
+import type { Track, Sign } from '../src/types';
+
+const track: Track = {
+  riderId: 'r1', riderName: 'Alice',
+  points: [
+    { lat: 48.10, lon: -1.60, time: new Date('2026-06-28T08:00:00Z') },
+    { lat: 48.20, lon: -1.50, time: new Date('2026-06-28T08:10:00Z') },
+  ],
+};
+
+describe('boundingBox', () => {
+  it('spans all points and is buffered outward', () => {
+    const b = boundingBox([track], 200);
+    expect(b.south).toBeLessThan(48.10);
+    expect(b.north).toBeGreaterThan(48.20);
+    expect(b.west).toBeLessThan(-1.60);
+    expect(b.east).toBeGreaterThan(-1.50);
+  });
+});
+
+describe('getSigns', () => {
+  it('merges OSM signs with manual pins', async () => {
+    const osm: Sign = { id: 'osm/1', lat: 48.15, lon: -1.55, type: 'city', source: 'osm' };
+    const fakeFetch = vi.fn().mockResolvedValue({
+      ok: true, json: async () => ({ elements: [{ type: 'node', id: 1, lat: 48.15, lon: -1.55, tags: {} }] }),
+    } as Response);
+    const manual: Sign = { id: 'manual/a', lat: 48.18, lon: -1.52, type: 'departement', source: 'manual' };
+
+    const signs = await getSigns([track], [manual], fakeFetch as unknown as typeof fetch);
+    expect(signs.map((s) => s.id)).toContain('osm/1');
+    expect(signs.map((s) => s.id)).toContain('manual/a');
+    expect(osm.id).toBe('osm/1'); // sanity
+  });
+
+  it('skips the network when there are no tracks', async () => {
+    const fakeFetch = vi.fn();
+    const manual: Sign = { id: 'manual/a', lat: 48.18, lon: -1.52, type: 'city', source: 'manual' };
+    const signs = await getSigns([], [manual], fakeFetch as unknown as typeof fetch);
+    expect(fakeFetch).not.toHaveBeenCalled();
+    expect(signs).toEqual([manual]);
+  });
+});
