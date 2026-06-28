@@ -30,6 +30,9 @@ export class RaceMap {
   }
 
   render(tracks: Track[], results: SignResult[]): void {
+    // The map column resizes when the side panel is shown/hidden; sync
+    // Leaflet's cached size before fitting bounds so it uses the real width.
+    this.map.invalidateSize();
     this.layer.clearLayers();
     this.signLatLng.clear();
 

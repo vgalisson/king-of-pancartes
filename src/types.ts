@@ -19,11 +19,15 @@ export type Sign = {
   source: 'osm' | 'manual';
 };
 
+export type Place = { name: string; lat: number; lon: number };
+
 export type Crossing = {
   riderId: string;
   signId: string;
   time: Date;
   distance: number; // meters, min distance to sign
+  heading: number;  // degrees, rider bearing at closest approach
+  at: LatLon;       // closest point on the rider's path
 };
 
 export type SignResultStatus = 'decided' | 'photo-finish' | 'no-contest';
@@ -35,6 +39,8 @@ export type SignResult = {
   winnerId: string | null;
   resolvedManually: boolean;
   points: number; // points awarded to the winner (0 until a winner exists)
+  lowConfidence: boolean; // town centre undetermined → entry assumed, flag for review
+  crossed: boolean; // a rider physically passed this sign (any direction); among no-contest signs, distinguishes "passed only while leaving" from "never passed"
 };
 
 export type ScoreRow = {

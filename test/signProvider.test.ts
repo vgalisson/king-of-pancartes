@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { boundingBox, getSigns } from '../src/signProvider';
+import { boundingBox, getOsmData } from '../src/signProvider';
 import type { Track, Sign } from '../src/types';
 
 const track: Track = {
@@ -24,23 +24,30 @@ describe('boundingBox', () => {
   });
 });
 
-describe('getSigns', () => {
-  it('merges OSM signs with manual pins', async () => {
+describe('getOsmData', () => {
+  it('merges OSM signs with manual pins and returns places', async () => {
     const fakeFetch = vi.fn().mockResolvedValue({
-      ok: true, json: async () => ({ elements: [{ type: 'node', id: 1, lat: 48.15, lon: -1.55, tags: {} }] }),
+      ok: true,
+      json: async () => ({
+        elements: [
+          { type: 'node', id: 1, lat: 48.15, lon: -1.55, tags: { traffic_sign: 'city_limit', name: 'Town' } },
+          { type: 'node', id: 2, lat: 48.16, lon: -1.54, tags: { place: 'village', name: 'Town' } },
+        ],
+      }),
     } as Response);
     const manual: Sign = { id: 'manual/a', lat: 48.18, lon: -1.52, type: 'departement', source: 'manual' };
-
-    const signs = await getSigns([track], [manual], fakeFetch as unknown as typeof fetch);
+    const { signs, places } = await getOsmData([track], [manual], fakeFetch as unknown as typeof fetch);
     expect(signs.map((s) => s.id)).toContain('osm/1');
     expect(signs.map((s) => s.id)).toContain('manual/a');
+    expect(places).toHaveLength(1);
   });
 
   it('skips the network when there are no tracks', async () => {
     const fakeFetch = vi.fn();
     const manual: Sign = { id: 'manual/a', lat: 48.18, lon: -1.52, type: 'city', source: 'manual' };
-    const signs = await getSigns([], [manual], fakeFetch as unknown as typeof fetch);
+    const { signs, places } = await getOsmData([], [manual], fakeFetch as unknown as typeof fetch);
     expect(fakeFetch).not.toHaveBeenCalled();
     expect(signs).toEqual([manual]);
+    expect(places).toEqual([]);
   });
 });

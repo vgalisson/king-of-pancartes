@@ -1,5 +1,5 @@
-import type { BBox, Sign, Track } from './types';
-import { fetchSigns } from './overpass';
+import type { BBox, Place, Sign, Track } from './types';
+import { fetchOsm } from './overpass';
 
 const METERS_PER_DEG_LAT = 111_320;
 
@@ -27,12 +27,12 @@ export function boundingBox(tracks: Track[], bufferMeters = 200): BBox {
   };
 }
 
-export async function getSigns(
+export async function getOsmData(
   tracks: Track[],
   manualPins: Sign[],
   fetchFn: typeof fetch = fetch,
-): Promise<Sign[]> {
-  if (tracks.length === 0) return [...manualPins];
-  const osm = await fetchSigns(boundingBox(tracks), fetchFn);
-  return [...osm, ...manualPins];
+): Promise<{ signs: Sign[]; places: Place[] }> {
+  if (tracks.length === 0) return { signs: [...manualPins], places: [] };
+  const { signs, places } = await fetchOsm(boundingBox(tracks), fetchFn);
+  return { signs: [...signs, ...manualPins], places };
 }
