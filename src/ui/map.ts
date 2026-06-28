@@ -1,0 +1,67 @@
+import L from 'leaflet';
+import type { Track, SignResult } from '../types';
+import { riderColor } from './colors';
+
+const GRAY = '#9e9e9e';
+
+export class RaceMap {
+  private map: L.Map;
+  private layer = L.layerGroup();
+  private colorByRider = new Map<string, string>();
+  private signLatLng = new Map<string, L.LatLngTuple>();
+  private clickCb: (signId: string) => void = () => {};
+
+  constructor(container: HTMLElement) {
+    this.map = L.map(container).setView([48.1, -1.6], 12);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(this.map);
+    this.layer.addTo(this.map);
+  }
+
+  setRiderColors(riderIds: string[]): void {
+    this.colorByRider.clear();
+    riderIds.forEach((id, i) => this.colorByRider.set(id, riderColor(i)));
+  }
+
+  onSignClick(cb: (signId: string) => void): void {
+    this.clickCb = cb;
+  }
+
+  render(tracks: Track[], results: SignResult[]): void {
+    this.layer.clearLayers();
+    this.signLatLng.clear();
+
+    const allLatLngs: L.LatLngTuple[] = [];
+
+    for (const t of tracks) {
+      const color = this.colorByRider.get(t.riderId) ?? GRAY;
+      const latlngs = t.points.map((p) => [p.lat, p.lon] as L.LatLngTuple);
+      allLatLngs.push(...latlngs);
+      L.polyline(latlngs, { color, weight: 4, opacity: 0.7 }).addTo(this.layer);
+    }
+
+    for (const res of results) {
+      const { sign, winnerId } = res;
+      const color = winnerId ? (this.colorByRider.get(winnerId) ?? GRAY) : GRAY;
+      const latlng: L.LatLngTuple = [sign.lat, sign.lon];
+      this.signLatLng.set(sign.id, latlng);
+      allLatLngs.push(latlng);
+      const marker = L.circleMarker(latlng, {
+        radius: 7, color: '#333', weight: 1, fillColor: color, fillOpacity: 0.9,
+      }).addTo(this.layer);
+      marker.bindTooltip(sign.name ?? sign.type);
+      marker.on('click', () => this.clickCb(sign.id));
+    }
+
+    if (allLatLngs.length > 0) {
+      this.map.fitBounds(L.latLngBounds(allLatLngs).pad(0.1));
+    }
+  }
+
+  focusSign(signId: string): void {
+    const latlng = this.signLatLng.get(signId);
+    if (latlng) this.map.setView(latlng, 16);
+  }
+}
