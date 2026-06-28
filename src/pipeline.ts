@@ -41,6 +41,7 @@ export function computeResults(
   // 1. Gather entering crossings (sign + crossing). Track per-sign ambiguity: a sign is
   //    low-confidence if its town centre is null OR one of THAT sign's own crossings is ambiguous.
   const lowConfSigns = new Set<string>();
+  const crossedSigns = new Set<string>(); // signs a rider physically passed, regardless of direction
   const entries: Entry[] = [];
   for (const sign of collapsed) {
     const key = townKey(sign);
@@ -48,6 +49,7 @@ export function computeResults(
     for (const track of tracks) {
       const crossing = detectCrossing(sign, track, radiusM);
       if (!crossing) continue;
+      crossedSigns.add(sign.id);
       if (centre === null) {
         entries.push({ sign, crossing }); // can't determine direction → assume entry (low-confidence)
         continue;
@@ -73,7 +75,7 @@ export function computeResults(
   return collapsed.map((sign) => {
     const centre = centreByTown.get(townKey(sign)) ?? null;
     const lowConfidence = centre === null || lowConfSigns.has(sign.id);
-    return { ...resolveSign(sign, bySign.get(sign.id) ?? [], opts), lowConfidence };
+    return { ...resolveSign(sign, bySign.get(sign.id) ?? [], opts), lowConfidence, crossed: crossedSigns.has(sign.id) };
   });
 }
 

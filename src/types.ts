@@ -40,6 +40,7 @@ export type SignResult = {
   resolvedManually: boolean;
   points: number; // points awarded to the winner (0 until a winner exists)
   lowConfidence: boolean; // town centre undetermined → entry assumed, flag for review
+  crossed: boolean; // a rider physically passed this sign (any direction); among no-contest signs, distinguishes "passed only while leaving" from "never passed"
 };
 
 export type ScoreRow = {

@@ -6,6 +6,8 @@ export class SidePanel {
   private selectCb: (signId: string) => void = () => {};
   private resolveCb: (signId: string, winnerId: string) => void = () => {};
   private dismissCb: (signId: string) => void = () => {};
+  private toggleMapCb: (signId: string, show: boolean) => void = () => {};
+  private toggleAllMapCb: (signIds: string[], show: boolean) => void = () => {};
 
   constructor(container: HTMLElement) {
     this.root = container;
@@ -23,7 +25,22 @@ export class SidePanel {
     this.dismissCb = cb;
   }
 
-  render(ordered: SignResult[], leaderboard: ScoreRow[], nameById: Map<string, string>): void {
+  // Toggle whether a not-passed sign is drawn on the map.
+  onToggleMap(cb: (signId: string, show: boolean) => void): void {
+    this.toggleMapCb = cb;
+  }
+
+  // Toggle every not-passed sign on/off the map at once.
+  onToggleMapAll(cb: (signIds: string[], show: boolean) => void): void {
+    this.toggleAllMapCb = cb;
+  }
+
+  render(
+    ordered: SignResult[],
+    leaderboard: ScoreRow[],
+    nameById: Map<string, string>,
+    shownOnMap: Set<string>,
+  ): void {
     this.root.innerHTML = '';
 
     const tabs = document.createElement('div');
@@ -34,7 +51,17 @@ export class SidePanel {
     boardBtn.textContent = 'Leaderboard';
     tabs.append(timelineBtn, boardBtn);
 
-    const timeline = this.renderTimeline(ordered, nameById);
+    // Contested signs (a rider entered) go in the timeline; the rest go in a
+    // separate "not passed" section below it.
+    const contested = ordered.filter((r) => r.status !== 'no-contest');
+    const notPassed = ordered.filter((r) => r.status === 'no-contest');
+
+    const timeline = document.createElement('div');
+    timeline.append(this.renderTimeline(contested, nameById));
+    if (notPassed.length > 0) {
+      timeline.append(this.renderNotPassed(notPassed, shownOnMap));
+    }
+
     const board = this.renderLeaderboard(leaderboard);
     board.style.display = 'none';
 
@@ -44,11 +71,11 @@ export class SidePanel {
     this.root.append(tabs, timeline, board);
   }
 
-  private renderTimeline(ordered: SignResult[], nameById: Map<string, string>): HTMLElement {
+  private renderTimeline(contested: SignResult[], nameById: Map<string, string>): HTMLElement {
     const list = document.createElement('div');
     list.className = 'kp-timeline';
 
-    for (const res of ordered) {
+    for (const res of contested) {
       const row = document.createElement('div');
       row.className = 'kp-row';
       row.style.cursor = 'pointer';
@@ -62,9 +89,7 @@ export class SidePanel {
       const detail = document.createElement('div');
       detail.className = 'kp-row-detail';
 
-      if (res.status === 'no-contest') {
-        detail.textContent = 'No rider passed this sign.';
-      } else if (res.status === 'photo-finish') {
+      if (res.status === 'photo-finish') {
         detail.append(this.renderPhotoFinish(res, nameById));
       } else {
         const winner = res.winnerId ? nameById.get(res.winnerId) ?? res.winnerId : '—';
@@ -91,6 +116,65 @@ export class SidePanel {
       list.append(row);
     }
     return list;
+  }
+
+  // Signs no rider entered: never crossed, or crossed only while leaving town.
+  // Each can be toggled on/off the map.
+  private renderNotPassed(notPassed: SignResult[], shownOnMap: Set<string>): HTMLElement {
+    const section = document.createElement('div');
+    section.className = 'kp-notpassed';
+
+    const header = document.createElement('div');
+    header.className = 'kp-section-header kp-row-top';
+    const headerLabel = document.createElement('span');
+    headerLabel.textContent = `Not passed (${notPassed.length})`;
+
+    // Master "all on map" toggle: checked when every sign is shown, indeterminate when some are.
+    const allToggle = document.createElement('label');
+    allToggle.className = 'kp-maptoggle';
+    const allCb = document.createElement('input');
+    allCb.type = 'checkbox';
+    const shownCount = notPassed.filter((r) => shownOnMap.has(r.sign.id)).length;
+    allCb.checked = shownCount === notPassed.length;
+    allCb.indeterminate = shownCount > 0 && shownCount < notPassed.length;
+    allCb.onchange = () => this.toggleAllMapCb(notPassed.map((r) => r.sign.id), allCb.checked);
+    allToggle.append(allCb, document.createTextNode(' all on map'));
+
+    header.append(headerLabel, allToggle);
+    section.append(header);
+
+    const sorted = [...notPassed].sort((a, b) => signLabel(a).localeCompare(signLabel(b)));
+    for (const res of sorted) {
+      const row = document.createElement('div');
+      row.className = 'kp-row';
+
+      const top = document.createElement('div');
+      top.className = 'kp-row-top';
+
+      const title = document.createElement('span');
+      title.className = 'kp-row-title';
+      title.style.cursor = 'pointer';
+      title.textContent = signLabel(res);
+      title.onclick = () => this.selectCb(res.sign.id);
+
+      const toggle = document.createElement('label');
+      toggle.className = 'kp-maptoggle';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.checked = shownOnMap.has(res.sign.id);
+      cb.onchange = () => this.toggleMapCb(res.sign.id, cb.checked);
+      toggle.append(cb, document.createTextNode(' map'));
+
+      top.append(title, toggle);
+
+      const detail = document.createElement('div');
+      detail.className = 'kp-row-detail';
+      detail.textContent = res.crossed ? 'Passed only while leaving.' : 'No rider passed this sign.';
+
+      row.append(top, detail);
+      section.append(row);
+    }
+    return section;
   }
 
   private renderPhotoFinish(res: SignResult, nameById: Map<string, string>): HTMLElement {

@@ -15,6 +15,8 @@ let tracks: Track[] = [];
 let signs: Sign[] = [];
 let places: Place[] = [];
 let results: SignResult[] = [];
+// Not-passed signs the user has opted to draw on the map (by sign id).
+let shownOnMap = new Set<string>();
 
 function buildLayout(): {
   mapEl: HTMLElement;
@@ -51,6 +53,15 @@ function buildLayout(): {
 }
 
 const { mapEl, panelEl, ridersEl, fileInput, status } = buildLayout();
+const appEl = document.getElementById('app')!;
+
+// The right panel is only meaningful once rides are loaded; hide it otherwise.
+function updatePanelVisibility(): void {
+  appEl.classList.toggle('kp-no-data', tracks.length === 0);
+}
+// Apply before the map is created so Leaflet initializes at the full width.
+updatePanelVisibility();
+
 const raceMap = new RaceMap(mapEl);
 const panel = new SidePanel(panelEl);
 
@@ -64,7 +75,14 @@ function nameById(): Map<string, string> {
 function renderPanel(): void {
   const ordered = orderByTime(results);
   const board = computeLeaderboard(results, tracks);
-  panel.render(ordered, board, nameById());
+  panel.render(ordered, board, nameById(), shownOnMap);
+}
+
+// Signs drawn on the map: every contested sign, plus any not-passed sign the
+// user has explicitly toggled on.
+function renderMap(): void {
+  const visible = results.filter((r) => r.status !== 'no-contest' || shownOnMap.has(r.sign.id));
+  raceMap.render(tracks, visible);
 }
 
 // Editable name field per rider, with a color swatch matching the map.
@@ -94,8 +112,10 @@ function renderRiders(): void {
 
 function recomputeAndRender(): void {
   results = computeResults(tracks, signs, places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+  shownOnMap = new Set(); // signs differ per upload; drop stale map toggles
   raceMap.setRiderColors(tracks.map((t) => t.riderId));
-  raceMap.render(tracks, results);
+  renderMap();
+  updatePanelVisibility();
   renderRiders();
   renderPanel();
 }
@@ -106,7 +126,7 @@ panel.onResolve((signId, winnerId) => {
   results = results.map((r) =>
     r.sign.id === signId ? resolvePhotoFinish(r, winnerId, DEFAULT_SCORING) : r,
   );
-  raceMap.render(tracks, results);
+  renderMap();
   renderPanel();
 });
 
@@ -116,8 +136,23 @@ panel.onDismiss((signId) => {
       ? { ...r, status: 'no-contest', winnerId: null, points: 0, lowConfidence: false }
       : r,
   );
-  raceMap.render(tracks, results);
+  renderMap();
   renderPanel();
+});
+
+panel.onToggleMap((signId, show) => {
+  if (show) shownOnMap.add(signId);
+  else shownOnMap.delete(signId);
+  renderMap();
+});
+
+panel.onToggleMapAll((signIds, show) => {
+  for (const id of signIds) {
+    if (show) shownOnMap.add(id);
+    else shownOnMap.delete(id);
+  }
+  renderMap();
+  renderPanel(); // re-sync the individual checkboxes
 });
 
 fileInput.addEventListener('change', async () => {

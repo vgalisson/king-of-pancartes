@@ -43,6 +43,14 @@ describe('computeResults — entry only', () => {
     const r = results.find((x) => x.sign.id === 'town')!;
     expect(r.status).toBe('no-contest');
     expect(r.crossings).toHaveLength(0);
+    expect(r.crossed).toBe(true); // physically passed it (while leaving), unlike a never-passed sign
+  });
+
+  it('marks contested and never-passed signs distinctly via `crossed`', () => {
+    const offRouteSign: Sign = { id: 'off', lat: 48.9, lon: -1.6, type: 'city', name: 'Far', source: 'osm' };
+    const results = computeResults([alice, bob], [townSign, offRouteSign], places, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    expect(results.find((x) => x.sign.id === 'town')!.crossed).toBe(true);  // entered
+    expect(results.find((x) => x.sign.id === 'off')!.crossed).toBe(false);  // never came near
   });
 
   it('flags low-confidence when the town centre cannot be resolved', () => {
