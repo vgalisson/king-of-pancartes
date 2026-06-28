@@ -7,6 +7,7 @@ import { computeLeaderboard } from './scorer';
 import { resolvePhotoFinish } from './resolver';
 import { RaceMap } from './ui/map';
 import { SidePanel } from './ui/panel';
+import { riderColor } from './ui/colors';
 import { DEFAULT_RADIUS_M, DEFAULT_SCORING } from './types';
 import type { Sign, SignResult, Track } from './types';
 
@@ -14,7 +15,13 @@ let tracks: Track[] = [];
 let signs: Sign[] = [];
 let results: SignResult[] = [];
 
-function buildLayout(): { mapEl: HTMLElement; panelEl: HTMLElement; fileInput: HTMLInputElement; status: HTMLElement } {
+function buildLayout(): {
+  mapEl: HTMLElement;
+  panelEl: HTMLElement;
+  ridersEl: HTMLElement;
+  fileInput: HTMLInputElement;
+  status: HTMLElement;
+} {
   const app = document.getElementById('app')!;
   app.innerHTML = '';
 
@@ -28,7 +35,9 @@ function buildLayout(): { mapEl: HTMLElement; panelEl: HTMLElement; fileInput: H
   fileInput.multiple = true;
   const status = document.createElement('span');
   status.className = 'kp-status';
-  header.append(h1, fileInput, status);
+  const ridersEl = document.createElement('div');
+  ridersEl.className = 'kp-riders';
+  header.append(h1, fileInput, status, ridersEl);
 
   const mapEl = document.createElement('div');
   mapEl.id = 'map';
@@ -37,10 +46,10 @@ function buildLayout(): { mapEl: HTMLElement; panelEl: HTMLElement; fileInput: H
   panelEl.className = 'kp-panel';
 
   app.append(header, mapEl, panelEl);
-  return { mapEl, panelEl, fileInput, status };
+  return { mapEl, panelEl, ridersEl, fileInput, status };
 }
 
-const { mapEl, panelEl, fileInput, status } = buildLayout();
+const { mapEl, panelEl, ridersEl, fileInput, status } = buildLayout();
 const raceMap = new RaceMap(mapEl);
 const panel = new SidePanel(panelEl);
 
@@ -48,13 +57,46 @@ function nameById(): Map<string, string> {
   return new Map(tracks.map((t) => [t.riderId, t.riderName]));
 }
 
-function recomputeAndRender(): void {
-  results = computeResults(tracks, signs, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+// Re-render only the name-dependent views (timeline + leaderboard).
+// Used after a rider rename so the map is NOT re-fit/zoomed and the
+// pipeline is NOT recomputed (which would wipe manual photo-finish results).
+function renderPanel(): void {
   const ordered = orderByTime(results);
   const board = computeLeaderboard(results, tracks);
+  panel.render(ordered, board, nameById());
+}
+
+// Editable name field per rider, with a color swatch matching the map.
+function renderRiders(): void {
+  ridersEl.innerHTML = '';
+  tracks.forEach((track, i) => {
+    const wrap = document.createElement('label');
+    wrap.className = 'kp-rider';
+
+    const swatch = document.createElement('span');
+    swatch.className = 'kp-swatch';
+    swatch.style.background = riderColor(i);
+
+    const input = document.createElement('input');
+    input.className = 'kp-rider-name';
+    input.value = track.riderName;
+    input.setAttribute('aria-label', `Rider ${i + 1} name`);
+    input.addEventListener('input', () => {
+      track.riderName = input.value;
+      renderPanel();
+    });
+
+    wrap.append(swatch, input);
+    ridersEl.append(wrap);
+  });
+}
+
+function recomputeAndRender(): void {
+  results = computeResults(tracks, signs, DEFAULT_RADIUS_M, DEFAULT_SCORING);
   raceMap.setRiderColors(tracks.map((t) => t.riderId));
   raceMap.render(tracks, results);
-  panel.render(ordered, board, nameById());
+  renderRiders();
+  renderPanel();
 }
 
 panel.onSelectSign((signId) => raceMap.focusSign(signId));
@@ -63,10 +105,8 @@ panel.onResolve((signId, winnerId) => {
   results = results.map((r) =>
     r.sign.id === signId ? resolvePhotoFinish(r, winnerId, DEFAULT_SCORING) : r,
   );
-  const ordered = orderByTime(results);
-  const board = computeLeaderboard(results, tracks);
   raceMap.render(tracks, results);
-  panel.render(ordered, board, nameById());
+  renderPanel();
 });
 
 fileInput.addEventListener('change', async () => {
