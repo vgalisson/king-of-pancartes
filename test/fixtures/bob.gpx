@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Bob</name>
+    <trkseg>
+      <trkpt lat="48.1000" lon="-1.6000"><time>2026-06-28T08:00:05Z</time></trkpt>
+      <trkpt lat="48.1010" lon="-1.6000"><time>2026-06-28T08:00:16Z</time></trkpt>
+      <trkpt lat="48.1020" lon="-1.6000"><time>2026-06-28T08:00:27Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>
