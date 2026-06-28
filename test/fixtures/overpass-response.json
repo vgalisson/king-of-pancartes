@@ -1,0 +1,10 @@
+{
+  "elements": [
+    { "type": "node", "id": 111, "lat": 48.1015, "lon": -1.6001,
+      "tags": { "traffic_sign": "city_limit", "name": "Rennes" } },
+    { "type": "node", "id": 222, "lat": 48.2000, "lon": -1.5000,
+      "tags": { "traffic_sign": "FR:EB10", "name": "Cesson-Sévigné" } },
+    { "type": "node", "id": 333, "lat": 48.3000, "lon": -1.4000,
+      "tags": { "traffic_sign": "city_limit" } }
+  ]
+}
