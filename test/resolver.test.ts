@@ -5,7 +5,7 @@ import type { Sign, Crossing } from '../src/types';
 
 const sign: Sign = { id: 's1', lat: 48.1, lon: -1.6, type: 'departement', source: 'osm' };
 const cross = (riderId: string, iso: string): Crossing =>
-  ({ riderId, signId: 's1', time: new Date(iso), distance: 5 });
+  ({ riderId, signId: 's1', time: new Date(iso), distance: 5, heading: 0, at: { lat: 0, lon: 0 } });
 
 describe('resolveSign', () => {
   it('no-contest when nobody passed', () => {

@@ -26,6 +26,8 @@ export type Crossing = {
   signId: string;
   time: Date;
   distance: number; // meters, min distance to sign
+  heading: number;  // degrees, rider bearing at closest approach
+  at: LatLon;       // closest point on the rider's path
 };
 
 export type SignResultStatus = 'decided' | 'photo-finish' | 'no-contest';

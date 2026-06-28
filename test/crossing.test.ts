@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { detectCrossing } from '../src/crossing';
 import type { Sign, Track } from '../src/types';
+import { bearing } from '../src/direction';
 
 // A track heading due north along lon=-1.6, one point every 10 s.
 const track: Track = {
@@ -42,5 +43,15 @@ describe('detectCrossing', () => {
   it('returns null for a single-point track (no segments)', () => {
     const single: Track = { riderId: 'r2', riderName: 'Bob', points: [track.points[0]] };
     expect(detectCrossing(signOnRoute, single, 30)).toBeNull();
+  });
+
+  it('reports the rider heading and closest point at the crossing', () => {
+    const c = detectCrossing(signOnRoute, track, 30)!;
+    // track runs due north along lon -1.6
+    expect(c.heading).toBeCloseTo(0, 0);
+    expect(c.at.lon).toBeCloseTo(-1.6, 4);
+    expect(c.at.lat).toBeCloseTo(48.1015, 3);
+    // heading equals the bearing of the closest segment
+    expect(c.heading).toBeCloseTo(bearing(track.points[1], track.points[2]), 5);
   });
 });
