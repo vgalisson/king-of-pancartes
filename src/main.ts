@@ -158,6 +158,7 @@ function recomputeAndRender(): void {
 panel.onSelectSign((signId) => raceMap.focusSign(signId));
 
 panel.onResolve((signId, winnerId) => {
+  if (replay) { replay.destroy(); replay = null; }
   results = results.map((r) =>
     r.sign.id === signId ? resolvePhotoFinish(r, winnerId, DEFAULT_SCORING) : r,
   );
@@ -166,6 +167,7 @@ panel.onResolve((signId, winnerId) => {
 });
 
 panel.onDismiss((signId) => {
+  if (replay) { replay.destroy(); replay = null; }
   results = results.map((r) =>
     r.sign.id === signId
       ? { ...r, status: 'no-contest', winnerId: null, points: 0, lowConfidence: false }
@@ -176,12 +178,14 @@ panel.onDismiss((signId) => {
 });
 
 panel.onToggleMap((signId, show) => {
+  if (replay) { replay.destroy(); replay = null; }
   if (show) shownOnMap.add(signId);
   else shownOnMap.delete(signId);
   renderMap();
 });
 
 panel.onToggleMapAll((signIds, show) => {
+  if (replay) { replay.destroy(); replay = null; }
   for (const id of signIds) {
     if (show) shownOnMap.add(id);
     else shownOnMap.delete(id);
