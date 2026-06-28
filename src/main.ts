@@ -110,6 +110,16 @@ panel.onResolve((signId, winnerId) => {
   renderPanel();
 });
 
+panel.onDismiss((signId) => {
+  results = results.map((r) =>
+    r.sign.id === signId
+      ? { ...r, status: 'no-contest', winnerId: null, points: 0, lowConfidence: false }
+      : r,
+  );
+  raceMap.render(tracks, results);
+  renderPanel();
+});
+
 fileInput.addEventListener('change', async () => {
   const files = Array.from(fileInput.files ?? []);
   if (files.length === 0) return;

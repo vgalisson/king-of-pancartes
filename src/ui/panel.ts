@@ -5,6 +5,7 @@ export class SidePanel {
   private root: HTMLElement;
   private selectCb: (signId: string) => void = () => {};
   private resolveCb: (signId: string, winnerId: string) => void = () => {};
+  private dismissCb: (signId: string) => void = () => {};
 
   constructor(container: HTMLElement) {
     this.root = container;
@@ -16,6 +17,10 @@ export class SidePanel {
 
   onResolve(cb: (signId: string, winnerId: string) => void): void {
     this.resolveCb = cb;
+  }
+
+  onDismiss(cb: (signId: string) => void): void {
+    this.dismissCb = cb;
   }
 
   render(ordered: SignResult[], leaderboard: ScoreRow[], nameById: Map<string, string>): void {
@@ -66,8 +71,20 @@ export class SidePanel {
         const gap = res.crossings.length >= 2
           ? ` · +${formatGap(res.crossings[1].time.getTime() - res.crossings[0].time.getTime())}`
           : '';
-        detail.textContent = `🏆 ${winner} · ${res.points} pt${res.points === 1 ? '' : 's'}${gap}` +
+        const text = document.createElement('span');
+        text.textContent = `🏆 ${winner} · ${res.points} pt${res.points === 1 ? '' : 's'}${gap}` +
           (res.resolvedManually ? ' · (manual)' : '');
+        detail.append(text);
+        if (res.lowConfidence) {
+          const warn = document.createElement('span');
+          warn.className = 'kp-lowconf';
+          warn.textContent = ' ⚠️ entry uncertain';
+          const dismiss = document.createElement('button');
+          dismiss.className = 'kp-dismiss';
+          dismiss.textContent = 'Not an entry';
+          dismiss.onclick = () => this.dismissCb(res.sign.id);
+          detail.append(warn, dismiss);
+        }
       }
 
       row.append(detail);
