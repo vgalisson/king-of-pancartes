@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatGap, signLabel } from '../src/ui/format';
+import { formatGap, signLabel, formatClock } from '../src/ui/format';
 import type { SignResult } from '../src/types';
 
 describe('formatGap', () => {
@@ -20,5 +20,11 @@ describe('signLabel', () => {
   it('falls back to the type when unnamed', () => {
     const r = { sign: { id: 's', lat: 0, lon: 0, type: 'region', source: 'osm' } } as SignResult;
     expect(signLabel(r)).toBe('region');
+  });
+});
+
+describe('formatClock', () => {
+  it('formats epoch ms as UTC HH:MM:SS', () => {
+    expect(formatClock(Date.UTC(2026, 5, 26, 9, 43, 24))).toBe('09:43:24');
   });
 });
