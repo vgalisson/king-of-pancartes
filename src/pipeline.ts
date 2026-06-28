@@ -77,6 +77,8 @@ export function computeResults(
   });
 }
 
+// Two entering-crossings of the same town by one rider within SAME_EDGE_MS are treated as
+// one town-edge passage (the entry/exit sign pair), collapsed to a single scored sprint.
 function dedupeSameEdge(entries: Entry[]): Entry[] {
   // group by rider + town
   const groups = new Map<string, Entry[]>();

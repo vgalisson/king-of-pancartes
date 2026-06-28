@@ -116,6 +116,40 @@ describe('computeResults — lowConfidence is per-sign', () => {
   });
 });
 
+describe('computeResults — integration: collapse then same-edge dedup compose correctly', () => {
+  // Scenario: northbound rider on lon -1.6, heading toward Northville (centre far north).
+  // Three signs of the same town at the same entry edge:
+  //   poleA  — right side (east, entry side), lat 48.1015
+  //   poleB  — right side (east, entry side), lat 48.10151 (~1m from poleA → same-pole → collapse)
+  //   exitLeft — left side (west, exit side), lat 48.1015, same-edge timing as the poles
+  //
+  // Expected: collapseSamePole(poleA, poleB) → one pole kept (poleA).
+  //           dedupeSameEdge({poleA, exitLeft}) → picks poleA (right-side wins).
+  //           → exactly ONE scored sprint, signed by poleA.
+  const rider: Track = {
+    riderId: 'alice', riderName: 'Alice',
+    points: [
+      { lat: 48.1000, lon: -1.6, time: new Date('2026-06-28T08:00:00Z') },
+      { lat: 48.1030, lon: -1.6, time: new Date('2026-06-28T08:00:30Z') },
+    ],
+  };
+  const poleA: Sign = { id: 'poleA', lat: 48.1015, lon: -1.59990, type: 'city', name: 'Northville', source: 'osm' };
+  const poleB: Sign = { id: 'poleB', lat: 48.10151, lon: -1.59990, type: 'city', name: 'Northville', source: 'osm' }; // ~1m from poleA
+  const exitLeft: Sign = { id: 'exitLeft', lat: 48.1015, lon: -1.60010, type: 'city', name: 'Northville', source: 'osm' };
+  const intPlaces: Place[] = [{ name: 'Northville', lat: 48.20, lon: -1.6 }];
+
+  it('yields exactly one scored sprint (the right-side entry) after collapse + dedup', () => {
+    const results = computeResults([rider], [poleA, poleB, exitLeft], intPlaces, DEFAULT_RADIUS_M, DEFAULT_SCORING);
+    const scored = results.filter((r) => r.winnerId !== null);
+    // Sanity checks on the geometry
+    expect(sideOfRoad(0, { lat: 48.1015, lon: -1.6 }, poleA)).toBe('right');
+    expect(sideOfRoad(0, { lat: 48.1015, lon: -1.6 }, exitLeft)).toBe('left');
+    // The combined pipeline should produce exactly one scored sprint: the right-side entry pole.
+    expect(scored).toHaveLength(1);
+    expect(scored[0].sign.id).toBe('poleA');
+  });
+});
+
 describe('orderByTime', () => {
   it('orders by earliest crossing and pushes no-contest signs last', () => {
     const lateSign: Sign = { id: 'late', lat: 48.1018, lon: -1.6, type: 'region', name: 'Northville', source: 'osm' };

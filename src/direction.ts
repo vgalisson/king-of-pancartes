@@ -32,7 +32,7 @@ export function classifyDirection(
   const h = headingVec(headingDeg);
   const c = localVec(signPos, centre);
   const len = Math.hypot(c.x, c.y);
-  if (len === 0) return 'ambiguous';
+  if (len < 1e-12) return 'ambiguous';
   const cos = (h.x * c.x + h.y * c.y) / len; // h is unit length
   if (cos > ambiguityCos) return 'entering';
   if (cos < -ambiguityCos) return 'leaving';
@@ -43,5 +43,7 @@ export function sideOfRoad(headingDeg: number, fromPos: LatLon, signPos: LatLon)
   const h = headingVec(headingDeg);
   const d = localVec(fromPos, signPos);
   const crossZ = h.x * d.y - h.y * d.x; // >0 left, <0 right (x=east, y=north)
+  // Note: a sign exactly on the path (crossZ === 0) resolves to 'left' and is
+  // therefore NOT treated as a right-side disambiguation signal in dedupeSameEdge.
   return crossZ < 0 ? 'right' : 'left';
 }
