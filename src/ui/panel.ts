@@ -111,11 +111,8 @@ export class SidePanel {
         detail.append(this.renderPhotoFinish(res, nameById));
       } else {
         const winner = res.winnerId ? nameById.get(res.winnerId) ?? res.winnerId : '—';
-        const gap = res.crossings.length >= 2
-          ? ` · +${formatGap(res.crossings[1].time.getTime() - res.crossings[0].time.getTime())}`
-          : '';
         const text = document.createElement('span');
-        text.textContent = `🏆 ${winner} · ${res.points} pt${res.points === 1 ? '' : 's'}${gap}` +
+        text.textContent = `🏆 ${winner} · ${res.points} pt${res.points === 1 ? '' : 's'}` +
           (res.resolvedManually ? ' · (manual)' : '');
         detail.append(text);
         if (res.lowConfidence) {
@@ -128,10 +125,30 @@ export class SidePanel {
           dismiss.onclick = () => this.dismissCb(res.sign.id);
           detail.append(warn, dismiss);
         }
+        if (res.crossings.length >= 2) {
+          detail.append(this.renderRunnerUps(res, nameById));
+        }
       }
 
       row.append(detail);
       list.append(row);
+    }
+    return list;
+  }
+
+  // 2nd and 3rd place under the winner, each with its gap behind the first
+  // crosser. Caller guarantees at least two crossings.
+  private renderRunnerUps(res: SignResult, nameById: Map<string, string>): HTMLElement {
+    const list = document.createElement('div');
+    list.className = 'kp-standings';
+    const first = res.crossings[0].time.getTime();
+    for (let i = 1; i <= 2 && i < res.crossings.length; i++) {
+      const c = res.crossings[i];
+      const line = document.createElement('div');
+      line.className = 'kp-standing';
+      const name = nameById.get(c.riderId) ?? c.riderId;
+      line.textContent = `${i === 1 ? '2nd' : '3rd'} ${name} · +${formatGap(c.time.getTime() - first)}`;
+      list.append(line);
     }
     return list;
   }

@@ -12,6 +12,8 @@ html, body, #app { height: 100%; margin: 0; font-family: system-ui, sans-serif; 
 .kp-row { border-bottom: 1px solid #eee; padding: 6px 4px; }
 .kp-row-title { font-weight: 600; }
 .kp-row-detail { font-size: 13px; color: #333; margin-top: 2px; }
+.kp-standings { margin-top: 3px; display: flex; flex-direction: column; gap: 1px; }
+.kp-standing { font-size: 12px; color: #666; font-variant-numeric: tabular-nums; }
 .kp-board { width: 100%; border-collapse: collapse; }
 .kp-board td { padding: 4px 8px; border-bottom: 1px solid #eee; }
 .kp-board td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
