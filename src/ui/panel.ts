@@ -92,7 +92,9 @@ export class SidePanel {
       title.className = 'kp-row-title';
       title.style.cursor = 'pointer';
       title.textContent = signLabel(res);
-      title.onclick = () => this.selectCb(res.sign.id);
+      // Clicking a contested row opens its replay (which zooms to the sign as
+      // it starts). The ▶ Replay button stays as an explicit cue.
+      title.onclick = () => this.replayCb(res.sign.id);
 
       const replayBtn = document.createElement('button');
       replayBtn.className = 'kp-replay-btn';
