@@ -100,7 +100,7 @@ function renderMap(): void {
   raceMap.render(tracks, visible);
 }
 
-// Editable name field per rider, with a color swatch matching the map.
+// Read-only name + color swatch per rider, with a clock-sync badge.
 function renderRiders(): void {
   ridersEl.innerHTML = '';
   tracks.forEach((track, i) => {
