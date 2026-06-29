@@ -210,22 +210,21 @@ panel.onReplay((signId) => {
 const config = new ConfigModal(document.body);
 
 config.onProcess(async (newTracks, ridesChanged) => {
-  tracks = newTracks;
-
+  // Fetch signs before committing any state. If the fetch fails we throw,
+  // which keeps the modal open (ConfigModal shows the message) and leaves the
+  // previously processed ride intact so the user can retry or cancel cleanly.
   if (ridesChanged) {
+    config.setStatus('Fetching signs from OpenStreetMap…');
     try {
-      config.setStatus('Fetching signs from OpenStreetMap…');
-      const osm = await getOsmData(tracks, []);
+      const osm = await getOsmData(newTracks, []);
       signs = osm.signs;
       places = osm.places;
     } catch (e) {
-      // Non-fatal: fall back to no signs and still render the map.
-      signs = [];
-      places = [];
-      config.setStatus(`Sign lookup failed: ${(e as Error).message}`);
+      throw new Error(`Sign lookup failed: ${(e as Error).message}`);
     }
   }
 
+  tracks = newTracks;
   recomputeAndRender();
   status.textContent = `${tracks.length} riders · ${signs.length} signs`;
 });
