@@ -37,7 +37,11 @@ function buildLayout(): {
   const header = document.createElement('div');
   header.className = 'kp-header';
   const h1 = document.createElement('h1');
-  h1.textContent = '👑 King of Pancartes';
+  const logo = document.createElement('img');
+  logo.className = 'kp-logo';
+  logo.src = '/logo_256_64.png';
+  logo.alt = 'King of Pancarte';
+  h1.append(logo);
   const gearBtn = document.createElement('button');
   gearBtn.className = 'kp-gear';
   gearBtn.type = 'button';
