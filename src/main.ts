@@ -39,7 +39,7 @@ function buildLayout(): {
   const h1 = document.createElement('h1');
   const logo = document.createElement('img');
   logo.className = 'kp-logo';
-  logo.src = '/logo_256_64.png';
+  logo.src = 'logo_256_64.png'; // relative so it resolves under the Pages subpath too
   logo.alt = 'King of Pancarte';
   h1.append(logo);
   const gearBtn = document.createElement('button');
