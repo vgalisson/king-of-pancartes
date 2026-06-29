@@ -52,3 +52,28 @@ html, body, #app { height: 100%; margin: 0; font-family: system-ui, sans-serif; 
   width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff;
   box-shadow: 0 0 0 1px #333; font-size: 12px; line-height: 1; }
 .kp-sign-flag .kp-sign-flag-pole { display: block; width: 2px; height: 10px; margin: 0 auto; background: #333; }
+.kp-gear { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px;
+  font-size: 15px; line-height: 1; padding: 4px 8px; cursor: pointer; }
+.kp-gear:hover { background: #3a3a3a; }
+.kp-modal-backdrop { position: fixed; inset: 0; z-index: 2000; display: flex;
+  align-items: center; justify-content: center; background: rgba(0,0,0,0.5); }
+.kp-modal { background: #fff; border-radius: 10px; padding: 18px 20px; width: 460px;
+  max-width: calc(100vw - 32px); max-height: calc(100vh - 64px); overflow-y: auto;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+.kp-modal h2 { font-size: 18px; margin: 0 0 12px; }
+.kp-config-list { display: flex; flex-direction: column; gap: 6px; }
+.kp-config-row { display: flex; align-items: center; gap: 8px; padding: 4px 0;
+  border-bottom: 1px solid #eee; }
+.kp-config-name { flex: 1 1 auto; min-width: 0; padding: 4px 6px; font-size: 14px;
+  border: 1px solid #bbb; border-radius: 4px; }
+.kp-config-file { flex: 0 1 auto; font-size: 12px; color: #888; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.kp-config-remove { flex: 0 0 auto; border: none; background: none; color: #b00;
+  font-size: 14px; cursor: pointer; padding: 2px 6px; }
+.kp-config-add { margin-top: 10px; padding: 6px 12px; cursor: pointer; }
+.kp-config-process { display: block; width: 100%; margin-top: 14px; padding: 9px;
+  font-size: 15px; font-weight: 600; color: #fff; background: #2a7; border: none;
+  border-radius: 6px; cursor: pointer; }
+.kp-config-process:disabled { background: #aaa; cursor: default; }
+.kp-config-log { margin-top: 10px; font-size: 13px; color: #555; min-height: 18px; }
+.kp-config-log.kp-config-error { color: #b00; }

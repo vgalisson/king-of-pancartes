@@ -1,7 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 import './ui/styles.css';
-import { parseGpx } from './parser';
 import { getOsmData } from './signProvider';
+import { ConfigModal } from './ui/config';
 import { computeResults, orderByTime } from './pipeline';
 import { synchronizeTracks } from './sync';
 import type { RiderSync } from './sync';
@@ -28,7 +28,7 @@ function buildLayout(): {
   mapEl: HTMLElement;
   panelEl: HTMLElement;
   ridersEl: HTMLElement;
-  fileInput: HTMLInputElement;
+  gearBtn: HTMLButtonElement;
   status: HTMLElement;
 } {
   const app = document.getElementById('app')!;
@@ -38,15 +38,16 @@ function buildLayout(): {
   header.className = 'kp-header';
   const h1 = document.createElement('h1');
   h1.textContent = '👑 King of Pancartes';
-  const fileInput = document.createElement('input');
-  fileInput.type = 'file';
-  fileInput.accept = '.gpx';
-  fileInput.multiple = true;
+  const gearBtn = document.createElement('button');
+  gearBtn.className = 'kp-gear';
+  gearBtn.type = 'button';
+  gearBtn.textContent = '⚙️';
+  gearBtn.setAttribute('aria-label', 'Configure ride');
   const status = document.createElement('span');
   status.className = 'kp-status';
   const ridersEl = document.createElement('div');
   ridersEl.className = 'kp-riders';
-  header.append(h1, fileInput, status, ridersEl);
+  header.append(h1, gearBtn, status, ridersEl);
 
   const mapEl = document.createElement('div');
   mapEl.id = 'map';
@@ -55,10 +56,10 @@ function buildLayout(): {
   panelEl.className = 'kp-panel';
 
   app.append(header, mapEl, panelEl);
-  return { mapEl, panelEl, ridersEl, fileInput, status };
+  return { mapEl, panelEl, ridersEl, gearBtn, status };
 }
 
-const { mapEl, panelEl, ridersEl, fileInput, status } = buildLayout();
+const { mapEl, panelEl, ridersEl, gearBtn, status } = buildLayout();
 const appEl = document.getElementById('app')!;
 
 // The right panel is only meaningful once rides are loaded; hide it otherwise.
@@ -99,7 +100,7 @@ function renderMap(): void {
   raceMap.render(tracks, visible);
 }
 
-// Editable name field per rider, with a color swatch matching the map.
+// Read-only name + color swatch per rider, with a clock-sync badge.
 function renderRiders(): void {
   ridersEl.innerHTML = '';
   tracks.forEach((track, i) => {
@@ -110,16 +111,11 @@ function renderRiders(): void {
     swatch.className = 'kp-swatch';
     swatch.style.background = riderColor(i);
 
-    const input = document.createElement('input');
-    input.className = 'kp-rider-name';
-    input.value = track.riderName;
-    input.setAttribute('aria-label', `Rider ${i + 1} name`);
-    input.addEventListener('input', () => {
-      track.riderName = input.value;
-      renderPanel();
-    });
+    const name = document.createElement('span');
+    name.className = 'kp-rider-name';
+    name.textContent = track.riderName;
 
-    wrap.append(swatch, input);
+    wrap.append(swatch, name);
 
     const sync = syncs.find((s) => s.riderId === track.riderId);
     if (sync) {
@@ -211,43 +207,31 @@ panel.onReplay((signId) => {
   });
 });
 
-fileInput.addEventListener('change', async () => {
-  const files = Array.from(fileInput.files ?? []);
-  if (files.length === 0) return;
+const config = new ConfigModal(document.body);
 
-  status.textContent = 'Parsing rides…';
-  const errors: string[] = [];
-  const newTracks: Track[] = [];
-  for (const file of files) {
-    try {
-      newTracks.push(parseGpx(await file.text(), file.name));
-    } catch (e) {
-      errors.push(`${file.name}: ${(e as Error).message}`);
-    }
-  }
+config.onProcess(async (newTracks, ridesChanged) => {
   tracks = newTracks;
 
-  if (tracks.length === 0) {
-    status.textContent = errors.join(' | ') || 'No valid GPX files.';
-    signs = [];
-    places = [];
-    results = [];
-    recomputeAndRender();
-    return;
-  }
-
-  try {
-    status.textContent = 'Fetching signs from OpenStreetMap…';
-    const osm = await getOsmData(tracks, []);
-    signs = osm.signs;
-    places = osm.places;
-    status.textContent = `${tracks.length} riders · ${signs.length} signs` +
-      (errors.length ? ` · ${errors.length} file error(s)` : '');
-  } catch (e) {
-    signs = [];
-    places = [];
-    status.textContent = `Sign lookup failed: ${(e as Error).message}`;
+  if (ridesChanged) {
+    try {
+      config.setStatus('Fetching signs from OpenStreetMap…');
+      const osm = await getOsmData(tracks, []);
+      signs = osm.signs;
+      places = osm.places;
+    } catch (e) {
+      // Non-fatal: fall back to no signs and still render the map.
+      signs = [];
+      places = [];
+      config.setStatus(`Sign lookup failed: ${(e as Error).message}`);
+    }
   }
 
   recomputeAndRender();
+  status.textContent = `${tracks.length} riders · ${signs.length} signs`;
 });
+
+gearBtn.addEventListener('click', () => {
+  if (!config.isOpen()) config.open(tracks);
+});
+
+config.open(tracks); // open on load over the empty map
