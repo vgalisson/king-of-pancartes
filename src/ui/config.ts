@@ -18,6 +18,7 @@ export class ConfigModal {
   private shown = false;
   private processCb: (tracks: Track[], ridesChanged: boolean) => Promise<void> =
     async () => {};
+  private renameCb: (riderId: string, newName: string) => void = () => {};
 
   constructor(host: HTMLElement) {
     this.host = host;
@@ -37,6 +38,13 @@ export class ConfigModal {
 
   onProcess(cb: (tracks: Track[], ridesChanged: boolean) => Promise<void>): void {
     this.processCb = cb;
+  }
+
+  // Fires when an existing rider is renamed in the modal, so the change can be
+  // applied live (panel + top bar) without waiting for Process. New, not-yet-
+  // processed files have no live counterpart and are simply ignored by the host.
+  onRename(cb: (riderId: string, newName: string) => void): void {
+    this.renameCb = cb;
   }
 
   setStatus(text: string): void {
@@ -114,6 +122,16 @@ export class ConfigModal {
       name.value = entry.track.riderName;
       name.setAttribute('aria-label', `Rider ${i + 1} name`);
       name.addEventListener('input', () => { entry.track.riderName = name.value; });
+      // Commit on blur: apply the rename live so it sticks even without Process.
+      name.addEventListener('change', () => {
+        const next = name.value.trim();
+        if (!next) {
+          name.value = entry.track.riderName;
+          return;
+        }
+        entry.track.riderName = next;
+        this.renameCb(entry.track.riderId, next);
+      });
 
       const file = document.createElement('span');
       file.className = 'kp-config-file';

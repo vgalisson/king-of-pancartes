@@ -45,6 +45,7 @@ export class SidePanel {
     ordered: SignResult[],
     leaderboard: ScoreRow[],
     nameById: Map<string, string>,
+    colorById: Map<string, string>,
     shownOnMap: Set<string>,
   ): void {
     this.root.innerHTML = '';
@@ -63,7 +64,7 @@ export class SidePanel {
     const notPassed = ordered.filter((r) => r.status === 'no-contest');
 
     const timeline = document.createElement('div');
-    timeline.append(this.renderTimeline(contested, nameById));
+    timeline.append(this.renderTimeline(contested, nameById, colorById));
     if (notPassed.length > 0) {
       timeline.append(this.renderNotPassed(notPassed, shownOnMap));
     }
@@ -77,13 +78,25 @@ export class SidePanel {
     this.root.append(tabs, timeline, board);
   }
 
-  private renderTimeline(contested: SignResult[], nameById: Map<string, string>): HTMLElement {
+  private renderTimeline(
+    contested: SignResult[],
+    nameById: Map<string, string>,
+    colorById: Map<string, string>,
+  ): HTMLElement {
     const list = document.createElement('div');
     list.className = 'kp-timeline';
 
-    for (const res of contested) {
+    for (const [i, res] of contested.entries()) {
       const row = document.createElement('div');
       row.className = 'kp-row';
+      // A direction chevron on the rail below every third sign, so the
+      // top-to-bottom flow stays visible on long timelines. Skip the last row,
+      // which already has the terminal arrowhead beneath it.
+      if (i % 3 === 2 && i !== contested.length - 1) row.classList.add('kp-row--arrow');
+      // Tint the rail dot with the winner's color (gray while undecided),
+      // matching the sign flags on the map.
+      const dotColor = res.winnerId ? colorById.get(res.winnerId) ?? '#9e9e9e' : '#9e9e9e';
+      row.style.setProperty('--kp-dot', dotColor);
 
       const head = document.createElement('div');
       head.className = 'kp-row-top';
@@ -112,7 +125,7 @@ export class SidePanel {
       } else {
         const winner = res.winnerId ? nameById.get(res.winnerId) ?? res.winnerId : '—';
         const text = document.createElement('span');
-        text.textContent = `🏆 ${winner} · ${res.points} pt${res.points === 1 ? '' : 's'}` +
+        text.textContent = `🥇 ${winner} · ${res.points} pt${res.points === 1 ? '' : 's'}` +
           (res.resolvedManually ? ' · (manual)' : '');
         detail.append(text);
         if (res.lowConfidence) {
@@ -147,7 +160,7 @@ export class SidePanel {
       const line = document.createElement('div');
       line.className = 'kp-standing';
       const name = nameById.get(c.riderId) ?? c.riderId;
-      line.textContent = `${i === 1 ? '2nd' : '3rd'} ${name} · +${formatGap(c.time.getTime() - first)}`;
+      line.textContent = `${i === 1 ? '🥈' : '🥉'} ${name} · +${formatGap(c.time.getTime() - first)}`;
       list.append(line);
     }
     return list;
@@ -164,16 +177,14 @@ export class SidePanel {
     const headerLabel = document.createElement('span');
     headerLabel.textContent = `Not passed (${notPassed.length})`;
 
-    // Master "all on map" toggle: checked when every sign is shown, indeterminate when some are.
-    const allToggle = document.createElement('label');
-    allToggle.className = 'kp-maptoggle';
-    const allCb = document.createElement('input');
-    allCb.type = 'checkbox';
+    // Master toggle: "hide all" when every sign is already shown, else "show all".
     const shownCount = notPassed.filter((r) => shownOnMap.has(r.sign.id)).length;
-    allCb.checked = shownCount === notPassed.length;
-    allCb.indeterminate = shownCount > 0 && shownCount < notPassed.length;
-    allCb.onchange = () => this.toggleAllMapCb(notPassed.map((r) => r.sign.id), allCb.checked);
-    allToggle.append(allCb, document.createTextNode(' all on map'));
+    const allShown = shownCount === notPassed.length;
+    const allToggle = document.createElement('button');
+    allToggle.className = 'kp-maptoggle';
+    allToggle.type = 'button';
+    allToggle.textContent = allShown ? 'hide all' : 'show all';
+    allToggle.onclick = () => this.toggleAllMapCb(notPassed.map((r) => r.sign.id), !allShown);
 
     header.append(headerLabel, allToggle);
     section.append(header);
@@ -192,13 +203,12 @@ export class SidePanel {
       title.textContent = signLabel(res);
       title.onclick = () => this.selectCb(res.sign.id);
 
-      const toggle = document.createElement('label');
+      const shown = shownOnMap.has(res.sign.id);
+      const toggle = document.createElement('button');
       toggle.className = 'kp-maptoggle';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = shownOnMap.has(res.sign.id);
-      cb.onchange = () => this.toggleMapCb(res.sign.id, cb.checked);
-      toggle.append(cb, document.createTextNode(' map'));
+      toggle.type = 'button';
+      toggle.textContent = shown ? 'hide' : 'show';
+      toggle.onclick = () => this.toggleMapCb(res.sign.id, !shown);
 
       top.append(title, toggle);
 
@@ -233,15 +243,18 @@ export class SidePanel {
   private renderLeaderboard(leaderboard: ScoreRow[]): HTMLElement {
     const table = document.createElement('table');
     table.className = 'kp-board';
-    for (const row of leaderboard) {
+    // Cup for 1st, medals for 2nd and 3rd; nothing for the rest.
+    const medals = ['🏆', '🥈', '🥉'];
+    leaderboard.forEach((row, i) => {
       const tr = document.createElement('tr');
       const name = document.createElement('td');
-      name.textContent = row.riderName;
+      const medal = medals[i];
+      name.textContent = medal ? `${medal} ${row.riderName}` : row.riderName;
       const pts = document.createElement('td');
       pts.textContent = String(row.totalPoints);
       tr.append(name, pts);
       table.append(tr);
-    }
+    });
     return table;
   }
 }

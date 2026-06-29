@@ -80,6 +80,11 @@ function nameById(): Map<string, string> {
   return new Map(tracks.map((t) => [t.riderId, t.riderName]));
 }
 
+// Same rider→color mapping the map flags use (by track order).
+function colorById(): Map<string, string> {
+  return new Map(tracks.map((t, i) => [t.riderId, riderColor(i)]));
+}
+
 // Short clock-sync indicator shown next to a rider's name.
 function syncBadge(sync: RiderSync): string {
   if (sync.reference) return '⏱ ref';
@@ -94,7 +99,7 @@ function syncBadge(sync: RiderSync): string {
 function renderPanel(): void {
   const ordered = orderByTime(results);
   const board = computeLeaderboard(results, tracks);
-  panel.render(ordered, board, nameById(), shownOnMap);
+  panel.render(ordered, board, nameById(), colorById(), shownOnMap);
 }
 
 // Signs drawn on the map: every contested sign, plus any not-passed sign the
@@ -104,11 +109,13 @@ function renderMap(): void {
   raceMap.render(tracks, visible);
 }
 
-// Read-only name + color swatch per rider, with a clock-sync badge.
+// Color swatch + in-place editable name per rider, with a clock-sync badge.
+// Renaming here only re-renders the panel (timeline + leaderboard) — it does
+// NOT recompute the pipeline or re-fetch signs, so no reprocessing is needed.
 function renderRiders(): void {
   ridersEl.innerHTML = '';
   tracks.forEach((track, i) => {
-    const wrap = document.createElement('label');
+    const wrap = document.createElement('span');
     wrap.className = 'kp-rider';
 
     const swatch = document.createElement('span');
@@ -118,6 +125,26 @@ function renderRiders(): void {
     const name = document.createElement('span');
     name.className = 'kp-rider-name';
     name.textContent = track.riderName;
+    name.contentEditable = 'true';
+    name.spellcheck = false;
+    name.title = 'Click to rename';
+    // Commit on blur/Enter; Escape reverts. Empty name falls back to the old one.
+    const commit = (): void => {
+      const next = (name.textContent ?? '').trim();
+      if (!next) {
+        name.textContent = track.riderName;
+        return;
+      }
+      if (next !== track.riderName) {
+        track.riderName = next;
+        renderPanel();
+      }
+    };
+    name.addEventListener('blur', commit);
+    name.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); name.blur(); }
+      else if (e.key === 'Escape') { name.textContent = track.riderName; name.blur(); }
+    });
 
     wrap.append(swatch, name);
 
@@ -182,6 +209,7 @@ panel.onToggleMap((signId, show) => {
   if (show) shownOnMap.add(signId);
   else shownOnMap.delete(signId);
   renderMap();
+  renderPanel(); // flip the show/hide label and re-sync the master toggle
 });
 
 panel.onToggleMapAll((signIds, show) => {
@@ -194,7 +222,9 @@ panel.onToggleMapAll((signIds, show) => {
   renderPanel(); // re-sync the individual checkboxes
 });
 
-panel.onReplay((signId) => {
+// Open the on-map replay for a contested sign. Shared by the side-panel
+// replay control and clicking the sign's flag on the map.
+function startReplay(signId: string): void {
   if (replay) { replay.destroy(); replay = null; }
   const result = results.find((r) => r.sign.id === signId);
   if (!result || result.crossings.length === 0) return;
@@ -209,7 +239,10 @@ panel.onReplay((signId) => {
     nameById: nameById(),
     onExit: () => { replay = null; },
   });
-});
+}
+
+panel.onReplay(startReplay);
+raceMap.onSignClick(startReplay);
 
 const config = new ConfigModal(document.body);
 
@@ -231,6 +264,17 @@ config.onProcess(async (newTracks, ridesChanged) => {
   tracks = newTracks;
   recomputeAndRender();
   status.textContent = `${tracks.length} riders · ${signs.length} signs`;
+});
+
+// Renaming an existing rider in the modal applies live, like the top-bar edit:
+// update the live track and re-render the name-dependent views only (no
+// recompute, no OSM re-fetch). New files not yet processed have no match here.
+config.onRename((riderId, newName) => {
+  const t = tracks.find((tr) => tr.riderId === riderId);
+  if (!t || t.riderName === newName) return;
+  t.riderName = newName;
+  renderRiders();
+  renderPanel();
 });
 
 gearBtn.addEventListener('click', () => {

@@ -15,6 +15,19 @@ html, body, #app { height: 100%; margin: 0; font-family: system-ui, sans-serif; 
 .kp-row-detail { font-size: 13px; color: #333; margin-top: 2px; }
 .kp-standings { margin-top: 3px; display: flex; flex-direction: column; gap: 1px; }
 .kp-standing { font-size: 12px; color: #666; font-variant-numeric: tabular-nums; }
+/* Timeline rail: a vertical line down the left with a dot per contested sign,
+   capped by a downward arrowhead so it reads top-to-bottom in time order. */
+.kp-timeline { position: relative; padding-bottom: 12px; }
+.kp-timeline::before { content: ''; position: absolute; left: 7px; top: 6px;
+  height: calc(100% - 18px); width: 2px; background: #ccc; }
+.kp-timeline::after { content: ''; position: absolute; left: 4px; bottom: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid #ccc; }
+.kp-timeline .kp-row { position: relative; padding-left: 22px; }
+.kp-timeline .kp-row::before { content: ''; position: absolute; left: 1px; top: 11px;
+  width: 10px; height: 10px; border-radius: 50%; background: var(--kp-dot, #4363d8);
+  border: 2px solid #fff; box-shadow: 0 0 0 1px #bbb; }
+.kp-timeline .kp-row--arrow::after { content: ''; position: absolute; left: 4px; bottom: 6px;
+  border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 8px solid #ccc; }
 .kp-board { width: 100%; border-collapse: collapse; }
 .kp-board td { padding: 4px 8px; border-bottom: 1px solid #eee; }
 .kp-board td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
@@ -23,13 +36,16 @@ html, body, #app { height: 100%; margin: 0; font-family: system-ui, sans-serif; 
 .kp-riders { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-left: auto; }
 .kp-rider { display: inline-flex; align-items: center; gap: 5px; }
 .kp-swatch { width: 12px; height: 12px; border-radius: 50%; flex: 0 0 auto; border: 1px solid rgba(255,255,255,0.4); }
-.kp-rider-name { font-size: 13px; color: #fff; }
+.kp-rider-name { font-size: 13px; color: #fff; cursor: text; padding: 1px 4px; border-radius: 3px; outline: none; }
+.kp-rider-name:hover { background: rgba(255,255,255,0.12); }
+.kp-rider-name:focus { background: rgba(255,255,255,0.2); }
 .kp-sync { font-size: 11px; color: #9bbcff; font-variant-numeric: tabular-nums; cursor: help; white-space: nowrap; }
 .kp-lowconf { color: #b8860b; font-size: 12px; }
 .kp-dismiss { margin-left: 6px; font-size: 12px; padding: 1px 6px; cursor: pointer; }
 .kp-section-header { margin: 14px 4px 4px; font-weight: 600; font-size: 13px; color: #666; border-top: 1px solid #ddd; padding-top: 10px; }
 .kp-row-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.kp-maptoggle { display: inline-flex; align-items: center; gap: 3px; font-size: 12px; color: #555; cursor: pointer; flex: 0 0 auto; }
+.kp-maptoggle { font-size: 12px; color: #36c; cursor: pointer; flex: 0 0 auto; background: none; border: none; padding: 0; }
+.kp-maptoggle:hover { text-decoration: underline; }
 .kp-replay-btn { flex: 0 0 auto; font-size: 12px; padding: 1px 8px; cursor: pointer; }
 .kp-replay-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1000;
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px;
